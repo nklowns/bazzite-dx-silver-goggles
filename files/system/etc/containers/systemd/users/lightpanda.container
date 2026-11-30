@@ -13,7 +13,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=docker.io/lightpanda/browser:nightly@sha256:209edef5505866d906039dcef894144f27000ad701241f190606199d1dc4ffbf
+Image=docker.io/lightpanda/browser:nightly@sha256:443443c938aac03d19830296927a89f338e72cd2f61e7b4b081a3c3d24d7a08d
 ContainerName=lightpanda_cdp
 PublishPort=127.0.0.1:9225:9225
 Exec=/bin/lightpanda serve --host 0.0.0.0 --port 9225
