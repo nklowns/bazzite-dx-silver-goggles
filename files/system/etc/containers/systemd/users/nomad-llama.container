@@ -42,7 +42,7 @@ StartLimitBurst=5
 [Container]
 # Pinned by immutable version tag and digest to prevent GHCR manifest drops when floating tags move.
 # Tag at pin time: llama-swap v262 + llama.cpp build 11382.
-Image=ghcr.io/mostlygeek/llama-swap:v276-cuda-b12767@sha256:a16b87b4702416c9fc8a23e601f89c2112d269a27b165870f4e3affdba39a0d0
+Image=ghcr.io/mostlygeek/llama-swap:v278-cuda-b12855@sha256:e1a441d69bde1208790ed2b068d9ee4aeca5c2e0e13de3cf74a2db1aeccafdb1
 
 # `_gpu` suffix keeps the name outside the Command Center's registry. It holds the container
 # socket and treats any container named like one of its SERVICE_NAMES (admin/constants/
