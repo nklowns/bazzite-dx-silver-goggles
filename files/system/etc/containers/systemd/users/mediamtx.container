@@ -4,7 +4,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=docker.io/bluenviron/mediamtx:latest@sha256:c730bccdbc8739f8f0c13cefe9bea8b61926f599b88fa4d0d229baa91846c7bc
+Image=docker.io/bluenviron/mediamtx:latest@sha256:6f34ff2cb70de9822abf090b51e9a99cebf90f763b764e2364931df9cc27219a
 ContainerName=mediamtx_router
 Network=host
 Volume=/var/srv/mediamtx/mediamtx.yml:/mediamtx.yml:ro,Z
