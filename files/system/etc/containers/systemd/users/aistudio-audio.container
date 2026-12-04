@@ -21,7 +21,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/debpalash/omnivoice-studio:latest@sha256:cd5c8b6ac3dfd85b38f64b3c3ff2c8c3300a33fd5036253c2522dc7f34b247fc
+Image=ghcr.io/debpalash/omnivoice-studio:latest@sha256:1e4d9f0c892e6a878e2b9976954c266741fe4f36292dac3de478e8698b67a4c4
 ContainerName=aistudio_audio
 Network=project-nomad_default.network
 NetworkAlias=aistudio-audio
