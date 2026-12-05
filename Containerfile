@@ -11,7 +11,7 @@
 
 # Single source of truth for the pin is image-versions.yaml; this default keeps
 # `podman build .` working and `just check` asserts the two agree.
-ARG BASE_IMAGE_REF=ghcr.io/ublue-os/bazzite-nvidia-open:45.20261203@sha256:ed6316d9b51f71cd446965c5b5490fdd98f52345f5af3265c48fb61a824ea84a
+ARG BASE_IMAGE_REF=ghcr.io/ublue-os/bazzite-nvidia-open:45.20261205@sha256:44942326e6c5b59f13e27e565c5c34a21349ae1ce8ada036afb0ec5b9989311f
 
 # Build context, kept out of the final image.
 FROM scratch AS ctx
