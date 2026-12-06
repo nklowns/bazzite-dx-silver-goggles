@@ -1,5 +1,7 @@
 # AI Studio — Local Voice & Audio Studio (VoiceStudio / OmniVoice).
-# Powered by VoiceStudio v0.5.2 (16 TTS, 11 ASR, Demucs stems, dubbing, audiobooks).
+# Powered by VoiceStudio / OmniVoice (TTS, voice cloning, ASR, dubbing, audiobooks,
+# Demucs stems). Version is pinned by the image digest below — check `GET /health`
+# for the running version.
 #
 # MEMORY & HARDWARE ARCHITECTURE (RTX 3060 6GB + 64GB DDR5)
 # ---------------------------------------------------------
@@ -16,7 +18,7 @@
 # - Exposed securely over the tailnet via `ujust audio remote on`
 
 [Unit]
-Description=AI Studio — Audio Studio (VoiceStudio v0.5.2 & OpenAI API, Port 61386)
+Description=AI Studio — Audio Studio (VoiceStudio & OpenAI API, Port 61386)
 StartLimitIntervalSec=300
 StartLimitBurst=5
 

@@ -70,7 +70,7 @@ This is a developer workstation — arbitrary projects spin up arbitrary dev ser
 | nomad-llama (llama-swap + llama.cpp CUDA) | `61383` | never — no authentication. The Command Center and Vane reach it over the container network (`http://llama:8080`), not this port (`ujust llama up`) |
 | AI Studio Visual (ComfyUI) | `61384` | `https://<tailscale-fqdn>:61384` (`ujust visual up` / `ujust visual remote on`) — ComfyUI, CyberRealistic V9, SD 1.5, LTX-Video & LivePortrait Neural Facial Animation |
 | Vane (Perplexica AI Search) | `61385` | `https://<tailscale-fqdn>:61385` (`ujust mesh up vane` / `ujust mesh remote on vane`) — AI-powered answering engine with local LLM & SearXNG integration |
-| VoiceStudio DAW & API | `61386` | `https://<tailscale-fqdn>:61386` (`ujust audio up` / `ujust audio remote on`) — VoiceStudio v0.5.2 (16 TTS, 11 ASR Whisper, Demucs stems, dubbing, audiobooks, OpenAI `/v1/audio/*` endpoints, RTX 3060 CUDA + 64GB DDR5 offload) |
+| VoiceStudio DAW & API | `61386` | `https://<tailscale-fqdn>:61386` (`ujust audio up` / `ujust audio remote on`) — VoiceStudio (TTS, ASR, Demucs stems, dubbing, audiobooks, OpenAI `/v1/audio/*` endpoints, RTX 3060 CUDA + 64GB DDR5 offload) |
 | SearXNG Metasearch | `61387` | `https://<tailscale-fqdn>:61387` (`ujust mesh up searxng` / `ujust mesh remote on searxng`) — privacy-respecting metasearch provider with JSON API |
 | cockpit | `61390` | `https://<tailscale-fqdn>:61390` (`ujust cockpit-up`) — moved off `9090`, which is Prometheus' default and which `cockpit.socket` binds on every boot whether Cockpit is used or not (`LISTEN *:9090` measured on an idle host). Socket-activated, so the move costs nothing at boot |
 | KasmVNC WebRTC Desktop | `61391` | `https://<tailscale-fqdn>:61391` (`ujust remote-kasmvnc-setup`) — Browser-native HTML5 desktop with bidirectional browser clipboard sync |
@@ -230,7 +230,7 @@ The AI Studio stack follows a **Single Unified Mode** architecture based on **Ro
   - Recipes: `70-aistudio-visual.just` (`ujust visual [status|up|down|restart|logs|remote|boot|prefetch|sync|update|pull-models|animate|purge]`) and `65-dx-services.just` (`ujust svc ...`).
 
 - **AI Studio Audio (`aistudio-audio.container`, Port :61386)**:
-  - Backed by VoiceStudio v0.5.2 (16 TTS, 11 ASR Whisper, Demucs stems, dubbing, audiobooks & OpenAI `/v1/audio/*` endpoints).
+  - Backed by VoiceStudio (TTS, ASR, Demucs stems, dubbing, audiobooks & OpenAI `/v1/audio/*` endpoints).
   - Accelerated via NVIDIA CUDA on RTX 3060 Laptop GPU with smart offload to 64GB DDR5.
   - User deliverables mount directly to `${XDG_MUSIC_DIR:-$HOME/Music}/AI_Studio/`.
   - Recipes: `71-aistudio-audio.just` (`ujust audio [status|up|down|restart|logs|remote|boot|prefetch|purge|portal|pull-models]`) and `65-dx-services.just` (`ujust svc ...`).
