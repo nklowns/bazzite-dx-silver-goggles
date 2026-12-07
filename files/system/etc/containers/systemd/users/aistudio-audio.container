@@ -1,7 +1,8 @@
 # AI Studio — Local Voice & Audio Studio (VoiceStudio / OmniVoice).
 # Powered by VoiceStudio / OmniVoice (TTS, voice cloning, ASR, dubbing, audiobooks,
 # Demucs stems). Version is pinned by the image digest below — check `GET /health`
-# for the running version.
+# for the running version. The image is the Docker Hub mirror the upstream
+# project publishes alongside ghcr.io/voicestudio-labs/voicestudio.
 #
 # MEMORY & HARDWARE ARCHITECTURE (RTX 3060 6GB + 64GB DDR5)
 # ---------------------------------------------------------
@@ -23,8 +24,11 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/debpalash/omnivoice-studio:latest@sha256:1e4d9f0c892e6a878e2b9976954c266741fe4f36292dac3de478e8698b67a4c4
+Image=docker.io/palashdeb/omnivoice-studio:sha-8e4966e@sha256:cc00bfc0fcf49b0f4f2f3a2c81e8c63d18ffd96c048f336ff02f8ad79feab143
 ContainerName=aistudio_audio
+# Fixed hostname: the secret store derives its key from "<hostname>::<user>"
+# when /etc/machine-id is empty, so a changing hostname invalidates saved tokens.
+HostName=aistudio-audio
 Network=project-nomad_default.network
 NetworkAlias=aistudio-audio
 NetworkAlias=audio
@@ -38,6 +42,8 @@ AddDevice=nvidia.com/gpu=all
 Environment=NVIDIA_VISIBLE_DEVICES=all
 Environment=NVIDIA_DRIVER_CAPABILITIES=compute,utility
 Environment=OMNIVOICE_BIND_HOST=0.0.0.0
+# Auth: with no OMNIVOICE_API_KEY set, loopback requests are trusted and the
+# boundary is the tailnet ACL, not the app.
 Environment=OMNIVOICE_SERVER_MODE=1
 Environment=OMNIVOICE_DATA_DIR=/app/omnivoice_data
 Environment=HOME=/app/omnivoice_data

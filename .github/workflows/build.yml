@@ -107,7 +107,7 @@ jobs:
           set -euo pipefail
           version="${BASE_TAG}.$(date -u +%Y%m%d)"
           extra=()
-          if podman build --help 2>&1 | grep -q -- '--rewrite-timestamp'; then
+          if grep -q -- '--rewrite-timestamp' < <(podman build --help 2>&1); then
             extra=(--source-date-epoch "$(git log -1 --format=%ct)" --rewrite-timestamp)
           fi
           podman build "${extra[@]}" \

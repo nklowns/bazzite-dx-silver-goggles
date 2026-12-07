@@ -113,7 +113,7 @@ readonly AUDIT_REGISTRY=(
 	"file|/etc/containers/systemd/users/lightpanda.container|Asset: Lightpanda CDP Quadlet|Error"
 	"file|/usr/share/searxng/settings.template.yml|Asset: SearXNG Settings Template|Error"
 	"file|/etc/containers/systemd/users/aistudio-visual.container|Asset: AI Studio Visual Quadlet (ComfyUI)|Error"
-	"file|/etc/containers/systemd/users/aistudio-audio.container|Asset: AI Studio Audio Quadlet (Speaches)|Error"
+	"file|/etc/containers/systemd/users/aistudio-audio.container|Asset: AI Studio Audio Quadlet (VoiceStudio)|Error"
 	"file|/etc/containers/systemd/users/mediamtx.container|Asset: MediaMTX Quadlet|Error"
 	"file|/usr/lib/systemd/user/webcam-receiver.service|Asset: Webcam Receiver Unit|Error"
 	"unit|/usr/lib/systemd/user/webcam-receiver.service|Behaviour: Webcam Receiver Unit Parses Clean|Error"

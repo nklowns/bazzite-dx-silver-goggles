@@ -315,7 +315,7 @@ The **Visual Studio** runs [ComfyUI](https://github.com/comfyanonymous/ComfyUI) 
 
 # 🎙️ AI Studio Audio (VoiceStudio / OmniVoice & OpenAI API)
 
-The **AI Studio Audio** stack provides a complete, modern open-source studio DAW and standard OpenAI-compatible endpoints (`/v1/audio/speech` and `/v1/audio/transcriptions`). Powered by **VoiceStudio** (`debpalash/omnivoice-studio:latest`, digest pinned in the Quadlet), accelerated via NVIDIA CUDA on RTX 3060 Mobile GPU with smart offload into 64GB DDR5 system RAM:
+The **AI Studio Audio** stack provides a complete, modern open-source studio DAW and standard OpenAI-compatible endpoints (`/v1/audio/speech` and `/v1/audio/transcriptions`). Powered by **VoiceStudio** (`palashdeb/omnivoice-studio`, digest pinned in the Quadlet — the Docker Hub mirror of upstream `ghcr.io/voicestudio-labs/voicestudio`), accelerated via NVIDIA CUDA on RTX 3060 Mobile GPU with smart offload into 64GB DDR5 system RAM:
 
 1. **🎙️ VoiceStudio DAW & Studio UI (`:61386`)**: Full Web UI studio for multi-speaker synthesis, voice cloning, audiobooks (`.m4b`), video dubbing, and Demucs stem separation.
 2. **🗣️ OpenAI Speech API (`/v1/audio/*`)**: Drop-in compatible endpoints for speech synthesis and Whisper speech-to-text.
