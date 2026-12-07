@@ -27,7 +27,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/voicestudio-labs/voicestudio:0.5.9@sha256:9482dc2487f6f735dff686b3a96b8c4e51cfdd2ea581aa694638239c9b4edebc
+Image=ghcr.io/voicestudio-labs/voicestudio:0.5.10@sha256:d2cb828302bc164ca91f2db3e116627257ba36ac41768564709d9e2ce239d53f
 ContainerName=aistudio_audio
 # Fixed hostname: the secret store derives its key from "<hostname>::<user>"
 # when /etc/machine-id is empty, so a changing hostname invalidates saved tokens.
