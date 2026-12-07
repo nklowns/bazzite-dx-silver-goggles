@@ -220,7 +220,7 @@
     },
     {
       matchPackageNames: [
-        'docker.io/palashdeb/omnivoice-studio',
+        'ghcr.io/voicestudio-labs/voicestudio',
       ],
       sourceUrl: 'https://github.com/VoiceStudio-Labs/VoiceStudio',
     },
