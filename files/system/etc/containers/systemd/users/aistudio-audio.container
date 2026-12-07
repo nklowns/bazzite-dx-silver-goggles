@@ -16,6 +16,10 @@
 # - Internal network alias: http://aistudio-audio:3900, http://audio:3900, http://voicestudio:3900
 # - Published on host loopback: 127.0.0.1:61386
 # - Exposed securely over the tailnet via `ujust audio remote on`
+# - The unit ships without OMNIVOICE_API_KEY, so requests are trusted and the
+#   boundary is the tailnet ACL. A deployment that sets it (user drop-in) makes
+#   /v1/*, /docs and admin routes require `Authorization: Bearer <key>`, while
+#   /health and the UI shell stay reachable.
 
 [Unit]
 Description=AI Studio — Audio Studio (VoiceStudio & OpenAI API, Port 61386)
@@ -41,8 +45,6 @@ AddDevice=nvidia.com/gpu=all
 Environment=NVIDIA_VISIBLE_DEVICES=all
 Environment=NVIDIA_DRIVER_CAPABILITIES=compute,utility
 Environment=OMNIVOICE_BIND_HOST=0.0.0.0
-# Auth: with no OMNIVOICE_API_KEY set, loopback requests are trusted and the
-# boundary is the tailnet ACL, not the app.
 Environment=OMNIVOICE_SERVER_MODE=1
 Environment=OMNIVOICE_DATA_DIR=/app/omnivoice_data
 Environment=HOME=/app/omnivoice_data
