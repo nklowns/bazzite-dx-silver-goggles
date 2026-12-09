@@ -53,7 +53,7 @@ Requires=podman.socket
 After=podman.socket
 
 [Container]
-Image=ghcr.io/crosstalk-solutions/project-nomad@sha256:1051a5899ec78a18ae2e3ce9dd451bf8e7634e5db144ef750bcccf10e267f7e7
+Image=ghcr.io/crosstalk-solutions/project-nomad:1.35.3@sha256:9aa8c8f9cec1a5a6c5bc9559fbe612e1b9db61cbb43cac2d3c833de520d24416
 ContainerName=nomad_admin
 Network=project-nomad_default.network
 

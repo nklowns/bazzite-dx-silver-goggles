@@ -256,6 +256,8 @@ Digests are pinned **inline in the Quadlet units** and bumped by Renovate. There
 
 Every tracked image has `sourceUrl` and `changelogUrl` set per package in `.github/renovate.json5`, so each PR row links to the project and to its release notes. Inline release notes are only embedded when the update carries a new version, which a `:latest@sha256:` digest bump never does — the tag is unchanged, so Renovate has no version to look up. Digest PRs therefore carry links (and an explicit note saying so) rather than an empty changelog section.
 
+Where upstream publishes a version tag that maps 1:1 to a GitHub release tag, the Quadlet is pinned to that version instead of `:latest` (currently MediaMTX `1.22.1`, Trawl `2.0.0`, Project NOMAD `1.35.3`): a tag bump becomes a real version update and Renovate can embed the release notes. The tag must match the release (`v1.22.1` ↔ `1.22.1`), and the variant must be the same one the floating tag served — that is why images whose only versioned tags carry a suffix (`slim-`, `cuda-b`, `release-`, `-alpine`) or whose release cadence is per-commit (`nightly`, date tags) stay on their floating tag with a changelog link.
+
 ## `ujust` commands
 
 | Command | Action |

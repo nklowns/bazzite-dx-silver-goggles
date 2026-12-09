@@ -103,7 +103,7 @@
       changelogUrl: 'https://github.com/redis/redis/releases',
     },
     {
-      description: 'Auto-update and batch Project NOMAD stack image digests in Quadlet units',
+      description: 'Auto-update and batch Project NOMAD stack containers in Quadlet units (Project NOMAD is pinned to a release tag so minor/patch bumps carry release notes; mysql/redis stay on their floating 8.0/7-alpine tags)',
       matchFileNames: [
         'files/system/etc/containers/systemd/users/nomad-admin.container',
         'files/system/etc/containers/systemd/users/nomad-mysql.container',
@@ -112,6 +112,8 @@
       matchUpdateTypes: [
         'digest',
         'pinDigest',
+        'minor',
+        'patch',
       ],
       pinDigests: true,
       groupName: 'Project NOMAD container digests',
@@ -142,7 +144,7 @@
       commitMessagePrefix: 'chore(deps-nomad): ',
     },
     {
-      description: 'Auto-update and batch Agent Mesh container digests in Quadlet units',
+      description: 'Auto-update and batch Agent Mesh containers in Quadlet units (Trawl is pinned to a release tag so minor/patch bumps carry release notes; the rest stay on floating tags)',
       matchFileNames: [
         'files/system/etc/containers/systemd/users/mesh-searxng.container',
         'files/system/etc/containers/systemd/users/mesh-vane.container',
@@ -155,6 +157,8 @@
       matchUpdateTypes: [
         'digest',
         'pinDigest',
+        'minor',
+        'patch',
       ],
       pinDigests: true,
       groupName: 'Agent Mesh container digests',
@@ -164,13 +168,15 @@
       commitMessagePrefix: 'chore(deps-mesh): ',
     },
     {
-      description: 'Auto-update MediaMTX video router container digest in Quadlet unit',
+      description: 'Auto-update MediaMTX video router container in Quadlet unit (pinned to a release tag so minor/patch bumps carry release notes)',
       matchFileNames: [
         'files/system/etc/containers/systemd/users/mediamtx.container',
       ],
       matchUpdateTypes: [
         'digest',
         'pinDigest',
+        'minor',
+        'patch',
       ],
       pinDigests: true,
       groupName: 'MediaMTX container digest',
@@ -240,10 +246,11 @@
       changelogUrl: 'https://github.com/osminogin/docker-tor-simple/releases',
     },
     {
-      description: 'Links: MediaMTX',
+      description: 'Links: MediaMTX (version tag only; -ffmpeg/-rpi and floating tags would break release-note mapping)',
       matchPackageNames: [
         'docker.io/bluenviron/mediamtx',
       ],
+      allowedVersions: '/^\\d+\\.\\d+\\.\\d+$/',
       sourceUrl: 'https://github.com/bluenviron/mediamtx',
       changelogUrl: 'https://github.com/bluenviron/mediamtx/releases',
     },
@@ -272,10 +279,11 @@
       changelogUrl: 'https://github.com/PurpleI2P/i2pd/releases',
     },
     {
-      description: 'Links: Trawl (image carries no org.opencontainers.image.source label)',
+      description: 'Links: Trawl (image carries no org.opencontainers.image.source label; version tag only, nightly-*/baseline builds are excluded)',
       matchPackageNames: [
         'ghcr.io/germondai/trawl',
       ],
+      allowedVersions: '/^\\d+\\.\\d+\\.\\d+$/',
       sourceUrl: 'https://github.com/germondai/trawl',
       changelogUrl: 'https://github.com/germondai/trawl/releases',
     },
@@ -288,10 +296,11 @@
       changelogUrl: 'https://github.com/rustdesk-org/rustdesk-server/commits/master',
     },
     {
-      description: 'Links: Project NOMAD (the OCI label points at CrosstalkSolutions/project-nomad, which 404s; the repo is Crosstalk-Solutions)',
+      description: 'Links: Project NOMAD (the OCI label points at CrosstalkSolutions/project-nomad, which 404s; the repo is Crosstalk-Solutions; release tag only, rc builds excluded)',
       matchPackageNames: [
         'ghcr.io/crosstalk-solutions/project-nomad',
       ],
+      allowedVersions: '/^\\d+\\.\\d+\\.\\d+$/',
       sourceUrl: 'https://github.com/Crosstalk-Solutions/project-nomad',
       changelogUrl: 'https://github.com/Crosstalk-Solutions/project-nomad/releases',
     },
