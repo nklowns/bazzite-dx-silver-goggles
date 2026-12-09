@@ -1,62 +1,38 @@
 # llama-swap + llama.cpp (CUDA) — OpenAI-compatible, on-demand local models. Optional DX layer.
 #
-# WHY llama.cpp AND NOT OLLAMA
-# ----------------------------
-# Ollama's /v1 endpoint does not emit structured `tool_calls`, which is what coding agents and
-# MCP clients (opencode, pi, Vane's OpenAI provider) need. llama.cpp's server does,
-# and llama-swap in front of it loads/unloads models per request (one model in 6 GB VRAM at a
-# time) behind a single OpenAI endpoint.
+# WHY llama.cpp: Ollama's /v1 does not emit structured `tool_calls`, which coding agents and MCP
+# clients need; llama.cpp's server does, and llama-swap swaps models on demand behind one endpoint
+# (one model in 6 GB VRAM at a time). The Homebrew build is Vulkan: measured on the RTX 3060, CUDA
+# is +15% decode with KV on GPU, +40-50% with KV in RAM, and on MoE 23 vs 31 tok/s at 32k context.
 #
-# ONE CONTAINER, NO NESTED PODMAN
-# -------------------------------
-# The upstream unified image (`llama-swap:unified-cuda13-NNN`) ships llama-swap together with
-# llama-server, ik-llama-server, whisper.cpp, stable-diffusion.cpp and audio.cpp, so llama-swap
-# spawns `/app/llama-server` as a child process inside the container. The alternative — llama-swap on the host spawning `podman run` per model — needs the
-# unit to drop ProtectClock/ProtectHostname/ProtectKernel* (each implies PrivateUsers= in a user
-# unit, and rootless podman then fails with "cannot re-exec process to join the existing user
-# namespace"), and it cannot be reached from the stack network. Both measured.
+# ONE CONTAINER: the unified image ships llama-swap with llama-server, ik-llama-server, whisper.cpp,
+# stable-diffusion.cpp and audio.cpp, so llama-swap spawns the server as a child. Host-side
+# llama-swap spawning `podman run` per model needs PrivateUsers= dropped (rootless podman then
+# fails to re-exec into the user namespace) and cannot join the stack network. Both measured.
 #
-# The distro's llama.cpp (Homebrew) is built with Vulkan, not CUDA. Measured on the RTX 3060:
-# CUDA is +15% decode with the KV cache on GPU, +40-50% with KV in system RAM, and on MoE models
-# with experts offloaded to CPU Vulkan was 23 vs 31 tok/s and ran out of VRAM at 32k context.
-#
-# THE PLUG INTERFACE (everything a user or a personal dotfiles layer needs to know)
-# ----------------------------------------------------------------------------------
-#   ~/.config/llama-swap/config.yaml   llama-swap config, mounted read-only at /app/config.yaml.
-#                                      `ujust llama up` seeds it from /usr/share/nomad-llama/ if
-#                                      missing. Reloaded automatically (-watch-config) when edited
-#                                      in place; after replacing the file, `ujust llama-restart`.
+# PLUG INTERFACE (what user config and benchmarks rely on):
+#   ~/.config/llama-swap/config.yaml   mounted read-only at /app/config.yaml; seeded by
+#                                      `ujust llama up`, reloaded in place by -watch-config,
+#                                      `ujust llama-restart` after replacing the file.
 #   ~/.config/llama-swap/catalog.json  GGUF catalog for `llama-models-fetch` (host side only).
-#   /var/srv/nomad/gguf        -> /models/gguf:ro     GGUF weights (llama-models-fetch writes here)
-#   /app/llama-server                                 binary to use in `cmd:` entries
-#   host   http://127.0.0.1:61383/v1                  stack network   http://llama:8080/v1
+#   /var/srv/nomad/gguf -> /models/gguf:ro   GGUF weights.
+#   /app/llama-server                  binary to use in `cmd:` entries.
+#   host http://127.0.0.1:61383/v1     stack http://llama:8080/v1
 
 [Unit]
 Description=Project NOMAD — llama-swap + llama.cpp CUDA (OpenAI-compatible local models)
 StartLimitIntervalSec=300
 StartLimitBurst=5
-# Shares the stack network so Vane and the Command Center can reach it by alias, but nothing
-# Requires= it: the Command Center is usable for offline content with no AI at all, and a 6 GB
-# VRAM workload is never started as a side effect.
 
 [Container]
-# WHY unified-cuda13-NNN AND NOT vNNN-cuda-bNNNNN
-# The legacy `vNNN-cuda-bNNNNN` tags look versioned but are rebuilt in place: on 2026-12-09
-# `v280-cuda-b13119` got a new digest and GHCR garbage-collected the old one, so the digest pin
-# answered `manifest unknown` and the unit could not start. Upstream also marks that image
-# legacy and recommends the unified one. `unified-cuda13-NNN` is minted once per llama-swap
-# release (`unified-cuda13-278` still resolves to its original index) and is CUDA 13 built for
-# sm_75..sm_120, which covers the RTX 3060 (sm_86) on driver 615. Its llama-server comes from
-# mostlygeek/mg-llama.cpp, upstream master rebased every 6 h plus a /health load-progress patch.
-# Pin time: index digest of `unified-cuda13-280`, built 2026-12-06 (llama-swap reports v279,
-# the release aliased the floating tag of that day). ~8.3 GB.
+# `vNNN-cuda-bNNNNN` tags are rebuilt in place and the old digest, left untagged, is removed by the
+# package cleanup, so a digest pin eventually answers `manifest unknown`. `unified-cuda13-NNN` is
+# minted once per llama-swap release from that release's floating tag; CUDA 13.3, sm_75..sm_120.
 Image=ghcr.io/mostlygeek/llama-swap:unified-cuda13-280@sha256:d0edd793862d3682742e956292a8e0c9d255a8390fbedf566db4e6c76ef8271f
 
-# The unified layout differs from the plug interface above (binaries in /usr/local/bin, config
-# at /etc/llama-swap/config/config.yaml, empty /app). The interface is the stable part: user
-# configs and benchmarks call /app/llama-server, so the entrypoint links it before handing over
-# to upstream's run.sh, and LLAMA_SWAP_CONFIG points run.sh at the mounted file. run.sh keeps
-# its defaults otherwise (-listen 0.0.0.0:8080 -watch-config).
+# The image keeps binaries in /usr/local/bin and its config default at
+# /etc/llama-swap/config/config.yaml; /app is empty. Link the path the plug interface promises and
+# point run.sh at the mounted config; run.sh keeps its other defaults (0.0.0.0:8080, -watch-config).
 Environment=LLAMA_SWAP_CONFIG=/app/config.yaml
 Entrypoint=/bin/sh
 Exec=-c "ln -sf /usr/local/bin/llama-server /app/llama-server && exec /usr/local/bin/run.sh"
@@ -66,6 +42,8 @@ Exec=-c "ln -sf /usr/local/bin/llama-server /app/llama-server && exec /usr/local
 # service_names.ts, e.g. `nomad_ollama`) as its own — free to stop, remove or recreate. A GPU
 # workload it manages would also lose the GPU: its Docker DeviceRequests are dropped by podman.
 ContainerName=nomad_llama_gpu
+# Stack network only: Vane and the Command Center reach it by alias. Nothing Requires= it — the
+# Command Center works offline with no AI, and 6 GB of VRAM is never spent as a side effect.
 Network=project-nomad_default.network
 NetworkAlias=llama
 
@@ -98,14 +76,11 @@ HealthRetries=3
 Restart=on-failure
 # The image is ~8.3 GB; a cold pull does not fit the systemd default of 90s.
 TimeoutStartSec=900
-# OpenAI-compatible clients used to pick the endpoint up from the session: ExecStartPost ran
-# `systemctl --user set-environment`, which writes into the systemd *user manager* — not into this
-# unit — so every service and session started afterwards inherited OPENAI_API_KEY. OpenCode and Pi
-# enable a provider as soon as that variable exists, so the side effect was a phantom `openai`
-# provider pointing at llama-swap: the full cloud model catalog listed, and any of those models
-# 404ing against a server that has never served them. The endpoint is now exported to a file that
-# a shell can source on demand, and containers set their own env (see mesh-vane.container):
+# Do not export the endpoint into the systemd *user manager* (`set-environment`): every unit and
+# session started afterwards inherits OPENAI_API_KEY, and OpenCode/Pi then register a phantom
+# `openai` provider whose cloud catalog 404s here. Export to a file a shell sources on demand:
 #   set -a; . ~/.config/llama-swap/env.sh; set +a
+# Containers set their own env (see mesh-vane.container).
 ExecStartPost=-/bin/sh -c 'mkdir -p %h/.config/llama-swap && printf "export OPENAI_BASE_URL=http://127.0.0.1:61383/v1\nexport OPENAI_API_KEY=nomad-local\n" > %h/.config/llama-swap/env.sh'
 ExecStopPost=-/bin/rm -f %h/.config/llama-swap/env.sh
 
