@@ -23,7 +23,7 @@ EOF
 
 cat >"${TMP}/units/aistudio-audio.container" <<'EOF'
 [Container]
-Image=ghcr.io/voicestudio-labs/voicestudio:0.5.9@sha256:0000000000000000000000000000000000000000000000000000000000000002
+Image=ghcr.io/debpalash/voicestudio:0.6.0@sha256:0000000000000000000000000000000000000000000000000000000000000002
 PublishPort=127.0.0.1:61386:3900
 AddDevice=nvidia.com/gpu=all
 EOF

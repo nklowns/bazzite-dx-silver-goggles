@@ -324,12 +324,9 @@ The **AI Studio Audio** stack provides a complete, modern open-source studio DAW
    - Visual Outputs (8K Portraits & MP4 Videos): `${XDG_PICTURES_DIR:-$HOME/Pictures}/AI_Studio/`
    - Acoustic Outputs (WAV & MP3 Audio): `${XDG_MUSIC_DIR:-$HOME/Music}/AI_Studio/`
 
-**Provenance & privacy.** VoiceStudio lives at
-[`github.com/debpalash/VoiceStudio`](https://github.com/debpalash/VoiceStudio) (the 2026-12-07
-organisation mirror is retired) and publishes `ghcr.io/debpalash/voicestudio`; the pin is a release
-tag plus digest, never a rolling tag. The unit also sets
-`OMNIVOICE_ANALYTICS_DISABLED=1`: the product's opt-in analytics and opt-in failure reports are
-hard-disabled, so no usage metadata leaves the host regardless of consent state.
+**Privacy.** The unit sets `OMNIVOICE_ANALYTICS_DISABLED=1`, hard-disabling the product's opt-in
+analytics and opt-in failure reports so no usage metadata leaves the host regardless of consent
+state.
 
 ### `ujust` commands (AI Studio Audio)
 
