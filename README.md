@@ -327,9 +327,7 @@ The **AI Studio Audio** stack provides a complete, modern open-source studio DAW
 **Provenance & privacy.** VoiceStudio lives at
 [`github.com/debpalash/VoiceStudio`](https://github.com/debpalash/VoiceStudio) (the 2026-12-07
 organisation mirror is retired) and publishes `ghcr.io/debpalash/voicestudio`; the pin is a release
-tag plus digest, never a rolling tag. `scripts/repin-moved-images.sh --check` (part of `just check`)
-fails the build if a Quadlet still names a registry the project left, and `--write` repins only when
-the canonical registry serves the identical digest. The unit also sets
+tag plus digest, never a rolling tag. The unit also sets
 `OMNIVOICE_ANALYTICS_DISABLED=1`: the product's opt-in analytics and opt-in failure reports are
 hard-disabled, so no usage metadata leaves the host regardless of consent state.
 
