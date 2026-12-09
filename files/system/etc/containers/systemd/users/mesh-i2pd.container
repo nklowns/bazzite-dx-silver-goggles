@@ -13,7 +13,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=docker.io/purplei2p/i2pd:latest@sha256:d615cd95a1efedd44c1bc6921f69a2986331a9919471a1f02402daf42a32fe0f
+Image=docker.io/purplei2p/i2pd:latest@sha256:6e75cbf439e226de58b2a80e3cc8c21f14238f12bd44f8ed8e638819f7baa613
 ContainerName=mesh_i2pd
 Network=project-nomad_default.network
 NetworkAlias=i2pd
