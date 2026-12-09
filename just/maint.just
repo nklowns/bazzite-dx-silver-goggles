@@ -91,6 +91,8 @@ check:
             rc=1
         fi
     done < <(find files/system/etc/containers/systemd/users/ -type f -name '*.container' -print0 2>/dev/null || true)
+    echo "Checking that pinned images still live in their canonical registry..."
+    bash scripts/repin-moved-images.sh --check || rc=1
     if grep -rnE 'ss -tln[p]? .*grep -q .*:[0-9]+' files/justfiles/ files/system/usr/bin/ 2>/dev/null; then
         echo "❌ Unfiltered 'ss -tln | grep :<port>' found (false-positives on tailscale serve; use ss -tlnH 'src 127.0.0.1 sport = :<port>')"
         rc=1
