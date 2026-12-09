@@ -14,7 +14,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=docker.io/osminogin/tor-simple:latest@sha256:46111caf16b334e556d90d504352adecba78408b68c88c2a3045e475ce857b34
+Image=docker.io/osminogin/tor-simple:latest@sha256:66ef601cad46f8058aaf5f5ce99844bf3ac02754696d283a71cb3e3b7caaad3d
 ContainerName=mesh_tor
 Network=project-nomad_default.network
 NetworkAlias=tor

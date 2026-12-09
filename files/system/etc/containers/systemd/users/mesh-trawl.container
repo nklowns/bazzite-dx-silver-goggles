@@ -14,7 +14,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/germondai/trawl:latest@sha256:00a6f2e8f8c566b437ce78f2df3ee0d29f01ba10a88df7e80474101e33969562
+Image=ghcr.io/germondai/trawl:latest@sha256:41d1108393111dc5755238db370366bb0355a7435bd58262d0e30694173ad08b
 ContainerName=mesh_trawl
 Network=project-nomad_default.network
 NetworkAlias=trawl
