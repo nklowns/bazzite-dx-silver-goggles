@@ -123,7 +123,7 @@
       commitMessagePrefix: 'chore(deps-nomad): ',
     },
     {
-      description: 'Track immutable versioned CUDA releases for llama-swap',
+      description: 'Track release-minted unified CUDA 13 images for llama-swap',
       matchPackageNames: [
         'ghcr.io/mostlygeek/llama-swap',
       ],
@@ -131,11 +131,13 @@
         'files/system/etc/containers/systemd/users/nomad-llama.container',
       ],
       sourceUrl: 'https://github.com/mostlygeek/llama-swap',
-      // Release tags are `v280`, Docker tags are `v280-cuda-b13119`, so the
+      // Release tags are `v280`, Docker tags are `unified-cuda13-280`, so the
       // version lookup cannot match and release notes never render; the link
-      // points at the same page they would have come from.
+      // points at the same page they would have come from. The legacy
+      // `vNNN-cuda-bNNNNN` tags are rebuilt in place (old digests get GC'd),
+      // and the `-rootless-YYYY-MM-DD` / floating tags are excluded by the regex.
       changelogUrl: 'https://github.com/mostlygeek/llama-swap/releases',
-      versioning: 'regex:^v(?<major>\\d+)-cuda-b(?<minor>\\d+)$',
+      versioning: 'regex:^unified-cuda13-(?<major>\\d+)$',
       pinDigests: true,
       groupName: 'Project NOMAD container digests',
       schedule: [
@@ -218,7 +220,7 @@
     // `getChangeLogJSON()` returns early unless `sourceUrl && currentVersion &&
     // newVersion` are all set and differ, so a `:latest@sha256:` digest bump
     // (same tag, new digest) can never carry release notes. A pinned tag that
-    // does not exist upstream (e.g. llama-swap `v280-cuda-b13119` vs release
+    // does not exist upstream (e.g. llama-swap `unified-cuda13-280` vs release
     // `v280`) fails the version match for the same reason. The changelog link
     // is the part that always works, so every image gets one.
     {

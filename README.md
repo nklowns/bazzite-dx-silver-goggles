@@ -135,7 +135,7 @@ All ports sit in this layer's reserved DX range **`61300-61399`** so nothing her
 
 ## nomad-llama — optional llama.cpp CUDA endpoint (bring your own models)
 
-Ollama's `/v1` endpoint does not return structured `tool_calls`, which coding agents and MCP clients need. `nomad-llama` runs [llama-swap](https://github.com/mostlygeek/llama-swap) in front of llama.cpp's server, **CUDA build, in one container** (`ghcr.io/mostlygeek/llama-swap:cuda`, pinned by digest), so any OpenAI-compatible tool can point at it and models are loaded on demand. It is opt-in like the rest of the stack: `ujust llama up`.
+Ollama's `/v1` endpoint does not return structured `tool_calls`, which coding agents and MCP clients need. `nomad-llama` runs [llama-swap](https://github.com/mostlygeek/llama-swap) in front of llama.cpp's server, **CUDA build, in one container** (`ghcr.io/mostlygeek/llama-swap:unified-cuda13-NNN`, pinned by digest; the legacy `vNNN-cuda-bNNNNN` tags are rebuilt in place and their old digests disappear), so any OpenAI-compatible tool can point at it and models are loaded on demand. It is opt-in like the rest of the stack: `ujust llama up`.
 
 Why not the distro's llama.cpp: the Homebrew build is Vulkan. Measured on the RTX 3060 Laptop, CUDA is +15% decode with the KV cache on the GPU, +40-50% with the KV cache in system RAM, and on MoE models with experts offloaded to the CPU Vulkan was 23 vs 31 tok/s and ran out of VRAM at 32k context.
 
@@ -146,7 +146,7 @@ Why not the distro's llama.cpp: the Homebrew build is Vulkan. Measured on the RT
 | llama-swap config | `~/.config/llama-swap/config.yaml` (seeded from `/usr/share/nomad-llama/config.example.yaml`) | `/app/config.yaml` (ro, reloaded on in-place edits) |
 | Weights catalog | `~/.config/llama-swap/catalog.json` (or `$LLAMA_MODELS_CATALOG`; example in `/usr/share/nomad-llama/`) | — (host tool `llama-models-fetch`) |
 | GGUF weights | `/var/srv/nomad/gguf/<repo>/<file>` | `/models/gguf/<repo>/<file>` (ro) |
-| Server binary | — | `/app/llama-server` |
+| Server binary | — | `/app/llama-server` (linked by the entrypoint to the image's `/usr/local/bin/llama-server`) |
 | Endpoint | `http://127.0.0.1:61383/v1` | stack network: `http://llama:8080/v1` |
 
 The default config serves a chat model on the GPU and `nomic-embed-text:v1.5` on the CPU (persistent group, never evicted by a model swap), so one endpoint covers agents, Vane and the Command Center's RAG. Vane is pre-wired with an OpenAI provider pointing at `http://llama:8080/v1`; `ujust vane-llama-sync` registers the served models in it (Vane does not discover models from a custom base URL). `ai-vram-purge` (GameMode) stops `nomad-llama` together with Ollama.
@@ -256,7 +256,7 @@ Digests are pinned **inline in the Quadlet units** and bumped by Renovate. There
 
 Every tracked image has `sourceUrl` and `changelogUrl` set per package in `.github/renovate.json5`, so each PR row links to the project and to its release notes. Inline release notes are only embedded when the update carries a new version, which a `:latest@sha256:` digest bump never does — the tag is unchanged, so Renovate has no version to look up. Digest PRs therefore carry links (and an explicit note saying so) rather than an empty changelog section.
 
-Where upstream publishes a version tag that maps 1:1 to a GitHub release tag, the Quadlet is pinned to that version instead of `:latest` (currently MediaMTX `1.22.1`, Trawl `2.0.0`, Project NOMAD `1.35.3`): a tag bump becomes a real version update and Renovate can embed the release notes. The tag must match the release (`v1.22.1` ↔ `1.22.1`), and the variant must be the same one the floating tag served — that is why images whose only versioned tags carry a suffix (`slim-`, `cuda-b`, `release-`, `-alpine`) or whose release cadence is per-commit (`nightly`, date tags) stay on their floating tag with a changelog link.
+Where upstream publishes a version tag that maps 1:1 to a GitHub release tag, the Quadlet is pinned to that version instead of `:latest` (currently MediaMTX `1.22.1`, Trawl `2.0.0`, Project NOMAD `1.35.3`): a tag bump becomes a real version update and Renovate can embed the release notes. The tag must match the release (`v1.22.1` ↔ `1.22.1`), and the variant must be the same one the floating tag served — that is why images whose only versioned tags carry a suffix (`slim-`, `release-`, `-alpine`) or whose release cadence is per-commit (`nightly`, date tags) stay on their floating tag with a changelog link.
 
 ## `ujust` commands
 

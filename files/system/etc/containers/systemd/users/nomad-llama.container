@@ -9,9 +9,9 @@
 #
 # ONE CONTAINER, NO NESTED PODMAN
 # -------------------------------
-# The upstream image `ghcr.io/mostlygeek/llama-swap:cuda` is `ghcr.io/ggml-org/llama.cpp:server-cuda`
-# with llama-swap added, so llama-swap spawns `/app/llama-server` as a child process inside the
-# container. The alternative — llama-swap on the host spawning `podman run` per model — needs the
+# The upstream unified image (`llama-swap:unified-cuda13-NNN`) ships llama-swap together with
+# llama-server, ik-llama-server, whisper.cpp, stable-diffusion.cpp and audio.cpp, so llama-swap
+# spawns `/app/llama-server` as a child process inside the container. The alternative — llama-swap on the host spawning `podman run` per model — needs the
 # unit to drop ProtectClock/ProtectHostname/ProtectKernel* (each implies PrivateUsers= in a user
 # unit, and rootless podman then fails with "cannot re-exec process to join the existing user
 # namespace"), and it cannot be reached from the stack network. Both measured.
@@ -40,9 +40,26 @@ StartLimitBurst=5
 # VRAM workload is never started as a side effect.
 
 [Container]
-# Pinned by immutable version tag and digest to prevent GHCR manifest drops when floating tags move.
-# Tag at pin time: llama-swap v262 + llama.cpp build 11382.
-Image=ghcr.io/mostlygeek/llama-swap:v280-cuda-b13119@sha256:79bd88327051b718f559db5aa3893c155bfe8b6608632c3b53e15c3ea189ca99
+# WHY unified-cuda13-NNN AND NOT vNNN-cuda-bNNNNN
+# The legacy `vNNN-cuda-bNNNNN` tags look versioned but are rebuilt in place: on 2026-12-09
+# `v280-cuda-b13119` got a new digest and GHCR garbage-collected the old one, so the digest pin
+# answered `manifest unknown` and the unit could not start. Upstream also marks that image
+# legacy and recommends the unified one. `unified-cuda13-NNN` is minted once per llama-swap
+# release (`unified-cuda13-278` still resolves to its original index) and is CUDA 13 built for
+# sm_75..sm_120, which covers the RTX 3060 (sm_86) on driver 615. Its llama-server comes from
+# mostlygeek/mg-llama.cpp, upstream master rebased every 6 h plus a /health load-progress patch.
+# Pin time: index digest of `unified-cuda13-280`, built 2026-12-06 (llama-swap reports v279,
+# the release aliased the floating tag of that day). ~8.3 GB.
+Image=ghcr.io/mostlygeek/llama-swap:unified-cuda13-280@sha256:d0edd793862d3682742e956292a8e0c9d255a8390fbedf566db4e6c76ef8271f
+
+# The unified layout differs from the plug interface above (binaries in /usr/local/bin, config
+# at /etc/llama-swap/config/config.yaml, empty /app). The interface is the stable part: user
+# configs and benchmarks call /app/llama-server, so the entrypoint links it before handing over
+# to upstream's run.sh, and LLAMA_SWAP_CONFIG points run.sh at the mounted file. run.sh keeps
+# its defaults otherwise (-listen 0.0.0.0:8080 -watch-config).
+Environment=LLAMA_SWAP_CONFIG=/app/config.yaml
+Entrypoint=/bin/sh
+Exec=-c "ln -sf /usr/local/bin/llama-server /app/llama-server && exec /usr/local/bin/run.sh"
 
 # `_gpu` suffix keeps the name outside the Command Center's registry. It holds the container
 # socket and treats any container named like one of its SERVICE_NAMES (admin/constants/
@@ -79,7 +96,7 @@ HealthRetries=3
 
 [Service]
 Restart=on-failure
-# The image is ~4.4 GB; a cold pull does not fit the systemd default of 90s.
+# The image is ~8.3 GB; a cold pull does not fit the systemd default of 90s.
 TimeoutStartSec=900
 # OpenAI-compatible clients used to pick the endpoint up from the session: ExecStartPost ran
 # `systemctl --user set-environment`, which writes into the systemd *user manager* — not into this

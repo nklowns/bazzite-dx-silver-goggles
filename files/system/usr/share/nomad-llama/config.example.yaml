@@ -5,7 +5,8 @@
 # /app/config.yaml and llama-swap reloads it on in-place edits (-watch-config).
 #
 # Paths inside the container (see nomad-llama.container):
-#   /app/llama-server      llama.cpp server, CUDA build
+#   /app/llama-server      llama.cpp server, CUDA 13 build (unified image; also on PATH as
+#                          llama-server, next to ik-llama-server, whisper-server, sd-server)
 #   /models/gguf/<repo>/<file>   weights fetched by `ujust llama models-fetch`
 # Reference: https://github.com/mostlygeek/llama-swap/blob/main/docs/config.example.yaml
 #
