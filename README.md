@@ -254,6 +254,8 @@ If you genuinely want NOMAD always-on, `systemctl --user enable nomad-admin.serv
 
 Digests are pinned **inline in the Quadlet units** and bumped by Renovate. There is no template and no render step: the file that ships is the file that is pinned. `ujust svc prefetch` pulls missing pinned images for offline use, and `ujust nomad update` pulls and restarts NOMAD — a version bump arrives through a rebase, not through that command.
 
+Every tracked image has `sourceUrl` and `changelogUrl` set per package in `.github/renovate.json5`, so each PR row links to the project and to its release notes. Inline release notes are only embedded when the update carries a new version, which a `:latest@sha256:` digest bump never does — the tag is unchanged, so Renovate has no version to look up. Digest PRs therefore carry links (and an explicit note saying so) rather than an empty changelog section.
+
 ## `ujust` commands
 
 | Command | Action |

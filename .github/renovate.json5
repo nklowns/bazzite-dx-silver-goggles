@@ -76,6 +76,8 @@
       matchPackageNames: [
         'ghcr.io/ublue-os/bazzite-nvidia-open',
       ],
+      sourceUrl: 'https://github.com/ublue-os/bazzite',
+      changelogUrl: 'https://github.com/ublue-os/bazzite/releases',
       pinDigests: true,
       automerge: false,
       commitMessagePrefix: 'chore(deps): ',
@@ -87,6 +89,8 @@
         'mysql',
       ],
       allowedVersions: '/^8\\.0\\./',
+      sourceUrl: 'https://github.com/mysql/mysql-server',
+      changelogUrl: 'https://dev.mysql.com/doc/relnotes/mysql/8.0/en/',
     },
     {
       description: 'Pin Redis to 7.x LTS branch to prevent breaking job queue storage for Project NOMAD',
@@ -95,6 +99,8 @@
         'redis',
       ],
       allowedVersions: '/^7\\./',
+      sourceUrl: 'https://github.com/redis/redis',
+      changelogUrl: 'https://github.com/redis/redis/releases',
     },
     {
       description: 'Auto-update and batch Project NOMAD stack image digests in Quadlet units',
@@ -123,6 +129,10 @@
         'files/system/etc/containers/systemd/users/nomad-llama.container',
       ],
       sourceUrl: 'https://github.com/mostlygeek/llama-swap',
+      // Release tags are `v280`, Docker tags are `v280-cuda-b13119`, so the
+      // version lookup cannot match and release notes never render; the link
+      // points at the same page they would have come from.
+      changelogUrl: 'https://github.com/mostlygeek/llama-swap/releases',
       versioning: 'regex:^v(?<major>\\d+)-cuda-b(?<minor>\\d+)$',
       pinDigests: true,
       groupName: 'Project NOMAD container digests',
@@ -191,38 +201,119 @@
         'docker.io/yanwk/comfyui-boot',
       ],
       sourceUrl: 'https://github.com/YanWenKun/ComfyUI-Docker',
+      changelogUrl: 'https://github.com/YanWenKun/ComfyUI-Docker/releases',
       allowedVersions: '/^cu130-slim-v2$/',
     },
+    // Source + changelog links for every tracked image.
+    //
+    // `Package` links to `homepage ?? sourceUrl ?? dependencyUrl`, and Renovate
+    // appends `[changelog](changelogUrl)` to that cell on every update, digest
+    // included. Embedded release notes are a different mechanism:
+    // `getChangeLogJSON()` returns early unless `sourceUrl && currentVersion &&
+    // newVersion` are all set and differ, so a `:latest@sha256:` digest bump
+    // (same tag, new digest) can never carry release notes. A pinned tag that
+    // does not exist upstream (e.g. llama-swap `v280-cuda-b13119` vs release
+    // `v280`) fails the version match for the same reason. The changelog link
+    // is the part that always works, so every image gets one.
     {
-      description: 'Fix missing/upstream sourceUrl for container images without accurate OCI org.opencontainers.image.source labels',
+      description: 'Links: Lightpanda browser',
       matchPackageNames: [
         'docker.io/lightpanda/browser',
       ],
       sourceUrl: 'https://github.com/lightpanda-io/browser',
+      changelogUrl: 'https://github.com/lightpanda-io/browser/releases',
     },
     {
+      description: 'Links: Vane',
       matchPackageNames: [
         'docker.io/itzcrazykns1337/vane',
       ],
       sourceUrl: 'https://github.com/ItzCrazyKns/Vane',
+      changelogUrl: 'https://github.com/ItzCrazyKns/Vane/releases',
     },
     {
+      description: 'Links: tor-simple (image wrapper; source is the Dockerfile repo)',
       matchPackageNames: [
         'docker.io/osminogin/tor-simple',
       ],
       sourceUrl: 'https://github.com/osminogin/docker-tor-simple',
+      changelogUrl: 'https://github.com/osminogin/docker-tor-simple/releases',
     },
     {
+      description: 'Links: MediaMTX',
       matchPackageNames: [
         'docker.io/bluenviron/mediamtx',
       ],
       sourceUrl: 'https://github.com/bluenviron/mediamtx',
+      changelogUrl: 'https://github.com/bluenviron/mediamtx/releases',
     },
     {
+      description: 'Links: VoiceStudio',
       matchPackageNames: [
         'ghcr.io/debpalash/voicestudio',
       ],
       sourceUrl: 'https://github.com/debpalash/VoiceStudio',
+      changelogUrl: 'https://github.com/debpalash/VoiceStudio/releases',
+    },
+    {
+      description: 'Links: SearXNG (no GitHub releases; upstream keeps CHANGELOG.rst on master)',
+      matchPackageNames: [
+        'docker.io/searxng/searxng',
+      ],
+      sourceUrl: 'https://github.com/searxng/searxng',
+      changelogUrl: 'https://github.com/searxng/searxng/blob/master/CHANGELOG.rst',
+    },
+    {
+      description: 'Links: i2pd',
+      matchPackageNames: [
+        'docker.io/purplei2p/i2pd',
+      ],
+      sourceUrl: 'https://github.com/PurpleI2P/i2pd',
+      changelogUrl: 'https://github.com/PurpleI2P/i2pd/releases',
+    },
+    {
+      description: 'Links: Trawl (image carries no org.opencontainers.image.source label)',
+      matchPackageNames: [
+        'ghcr.io/germondai/trawl',
+      ],
+      sourceUrl: 'https://github.com/germondai/trawl',
+      changelogUrl: 'https://github.com/germondai/trawl/releases',
+    },
+    {
+      description: 'Links: RustDesk server (no GitHub releases; history lives on master)',
+      matchPackageNames: [
+        'docker.io/rustdesk/rustdesk-server',
+      ],
+      sourceUrl: 'https://github.com/rustdesk-org/rustdesk-server',
+      changelogUrl: 'https://github.com/rustdesk-org/rustdesk-server/commits/master',
+    },
+    {
+      description: 'Links: Project NOMAD (the OCI label points at CrosstalkSolutions/project-nomad, which 404s; the repo is Crosstalk-Solutions)',
+      matchPackageNames: [
+        'ghcr.io/crosstalk-solutions/project-nomad',
+      ],
+      sourceUrl: 'https://github.com/Crosstalk-Solutions/project-nomad',
+      changelogUrl: 'https://github.com/Crosstalk-Solutions/project-nomad/releases',
+    },
+    {
+      description: 'Links: Recoll WebUI (image publishes no source label and no GitHub repo is verifiable; the Docker Hub tag history is the only auditable trail)',
+      matchPackageNames: [
+        'docker.io/ageos/recoll-webui',
+      ],
+      changelogUrl: 'https://hub.docker.com/r/ageos/recoll-webui/tags',
+    },
+    {
+      description: 'State the digest limitation in the PR body instead of leaving an empty changelog section that reads like a bug',
+      matchDatasources: [
+        'docker',
+      ],
+      matchUpdateTypes: [
+        'digest',
+        'pinDigest',
+      ],
+      prBodyNotes: [
+        ':information_source: **Digest-only update**: the tag did not change, so Renovate has no `newVersion` to map to upstream release notes. Use the `changelog` link on each package row.',
+      ],
     },
     {
       description: 'Allow pre-release, beta, and nightly container tags across Quadlet units',
