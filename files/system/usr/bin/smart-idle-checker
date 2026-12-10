@@ -16,8 +16,8 @@ if ss -H -u 'sport = :47998 or sport = :48000 or sport = :48010' 2>/dev/null | g
 fi
 
 # 2. Check for Active Remote Desktop / KVM Connections (RustDesk / Deskflow / code-server)
-# We inspect ESTABLISHED TCP sockets to ports (RustDesk client direct access: 21118;
-# the self-hosted hbbs/hbbr 21116/21117/21119 were retired 2026-12-10; Deskflow: 24800)
+# We inspect ESTABLISHED TCP sockets to ports (RustDesk client direct-access: 21118,
+# the only RustDesk listener this image has; Deskflow: 24800)
 if ss -Htn state established '( sport = :21118 or sport = :24800 or sport = :24801 )' 2>/dev/null | grep -q '[0-9]'; then
 	INHIBIT=1
 	REASONS+=("Active Remote Desktop / KVM session")

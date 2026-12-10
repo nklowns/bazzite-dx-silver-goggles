@@ -130,7 +130,7 @@ These overrides are synced as atomic symlinks via `tmpfiles.d` using the `L+` pa
 
 Units live in `/etc/containers/systemd/users/` and a systemd generator turns each `.container` into a `.service`. They are under `/etc` rather than `/usr` because **rootless Quadlet has no `/usr` search path** (`man podman-systemd.unit`); running them rootful to get `/usr/share/containers/systemd/` would forfeit the security property described under *Container socket access*.
 
-All ports sit in this layer's reserved DX range **`61300-61399`** so nothing here squats a port a project's own dev server would want. Upstream defaults — `8080` for the Command Center and for llama-swap, `9999` for Dozzle — are all changed for that reason.
+All ports sit in this layer's reserved DX range **`61300-61399`** so nothing here squats a port a project's own dev server would want. Upstream defaults — `8080` for the Command Center and for llama-swap — are changed for that reason.
 
 ## nomad-llama — optional llama.cpp CUDA endpoint (bring your own models)
 
@@ -272,12 +272,7 @@ Where upstream publishes a version tag that maps 1:1 to a GitHub release tag, th
 
 `tailscale0` sits in firewalld's `trusted` zone, which accepts everything. That makes the firewall recipes above a LAN-only control — and it means **anything published on `0.0.0.0` is reachable by every device on your tailnet**, with no `tailscale serve` and no firewall rule.
 
-This is not hypothetical. While the stack was briefly published on all interfaces:
-
-```
-curl http://<host>:61381/            -> HTTP 200      (Dozzle: logs of every container)
-curl http://<host>:61382/api/tags    -> {"models":[]} (the former Ollama backend: no auth, no rate limit)
-```
+This is not hypothetical. While the stack was briefly published on all interfaces, the log viewer and the model endpoint answered unauthenticated on the tailnet.
 
 So the containers publish on `127.0.0.1` instead, and `ujust nomad remote on` is the one deliberate way out — which also gets you real TLS rather than plain HTTP. It is the same shape code-server and Cockpit already use. Nothing internal is affected: the Command Center talks to its apps over the container network, not through host ports.
 
