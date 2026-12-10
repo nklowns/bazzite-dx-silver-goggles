@@ -331,6 +331,12 @@ The **AI Studio Audio** stack provides a complete, modern open-source studio DAW
 analytics and opt-in failure reports so no usage metadata leaves the host regardless of consent
 state.
 
+**Auth & exposure.** The unit ships without an API key, so a base deployment trusts its callers and
+the tailnet ACL is the boundary. A deployment can turn auth on with two user drop-ins —
+`OMNIVOICE_API_KEY` for Bearer on the API, `OMNIVOICE_ALLOWED_ORIGINS` for the browser session
+exchange behind `tailscale serve` — and both the request matrix and the traps are in
+[`docs/AISTUDIO-AUDIO.md`](./docs/AISTUDIO-AUDIO.md).
+
 ### `ujust` commands (AI Studio Audio)
 
 | Command | Action |

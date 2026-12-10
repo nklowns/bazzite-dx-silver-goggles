@@ -594,7 +594,7 @@ enroll-silver-goggles-key:
     sudo mokutil --import "$KEY"
     echo 'Reboot -> MokManager -> "Enroll MOK" -> Continue -> password.'
 
-# Gerenciar gpu-unlock (FP16/BF16 tensor-core rate, RTX 3060). Opções: status | setup [fw_dir] [pci] | remove
+# Gerenciar gpu-unlock (FP16/BF16 tensor-core rate, RTX 3060). Opções: status | setup [fw_dir] [pci] | bench [n] | remove
 [group('hardware')]
 gpu-unlock ACTION="" *ARGS:
     #!/usr/bin/env bash
@@ -602,7 +602,7 @@ gpu-unlock ACTION="" *ARGS:
     OPT="{{ ACTION }}"
     if [[ -z "$OPT" ]]; then
         if [[ -t 0 && -t 1 ]] && command -v ugum >/dev/null 2>&1; then
-            OPT="$(ugum choose --header "gpu-unlock:" "status" "setup" "remove")" || exit 0
+            OPT="$(ugum choose --header "gpu-unlock:" "status" "setup" "bench" "remove")" || exit 0
         else
             OPT="status"
         fi
@@ -638,6 +638,24 @@ gpu-unlock ACTION="" *ARGS:
         sudo rpm-ostree kargs --append-if-missing="firmware_class.path=/etc/gpu-unlock/fw" --append-if-missing="gpu_unlock.targets=$pci"
         echo "Staged. Poweroff (cold boot) and power on. Rollback: ujust gpu-unlock remove"
         ;;
+    bench)
+        # Functional check: 'unlocked' in dmesg proves the write ran, not that the
+        # tensor cores changed rate. cuBLAS GEMM under four type/compute combos; the
+        # BF16/FP32 ratio is clock-independent (GA106M: ~3.2 locked, ~5.0 unlocked).
+        cu=/usr/share/silver-goggles/gpu-unlock-bench.cu
+        [[ -r "$cu" ]] || cu="{{ justfile_directory() }}/../system/usr/share/silver-goggles/gpu-unlock-bench.cu"
+        [[ -r "$cu" ]] || { echo "Missing $cu" >&2; exit 1; }
+        command -v podman >/dev/null || { echo "podman is required" >&2; exit 1; }
+        image="${GPU_UNLOCK_BENCH_IMAGE:-docker.io/nvidia/cuda:12.8.1-devel-ubuntu24.04}"
+        n="${1:-8192}"
+        work="$(mktemp -d)"
+        trap 'rm -rf "$work"' EXIT
+        install -m 644 "$cu" "$work/bench.cu"
+        podman image exists "$image" || echo "Pulling ${image} (~3 GB, once)..."
+        podman run --rm --device nvidia.com/gpu=all -v "$work:/w:z" -w /w "$image" \
+            bash -c 'nvcc -O2 -arch=native -o bench bench.cu -lcublas >/dev/null && exec ./bench "$1"' _ "$n" \
+            || { echo "Bench failed: it needs CDI (nvidia-container-toolkit) and a working driver." >&2; exit 1; }
+        ;;
     remove)
         for karg in $(rpm-ostree kargs | tr ' ' '\n' | grep -E '^(gpu_unlock\.targets|firmware_class\.path)='); do
             sudo rpm-ostree kargs --delete="$karg"
@@ -646,5 +664,5 @@ gpu-unlock ACTION="" *ARGS:
         sudo rm -rf /etc/gpu-unlock
         echo "Done. Takes effect after next boot."
         ;;
-    *) echo "Uso: ujust gpu-unlock <status|setup [fw_dir] [pci]|remove>" >&2; exit 2 ;;
+    *) echo "Uso: ujust gpu-unlock <status|setup [fw_dir] [pci]|bench [n]|remove>" >&2; exit 2 ;;
     esac

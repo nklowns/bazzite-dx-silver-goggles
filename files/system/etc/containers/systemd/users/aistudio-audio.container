@@ -20,6 +20,9 @@
 #   boundary is the tailnet ACL. A deployment that sets it (user drop-in) makes
 #   /v1/*, /docs and admin routes require `Authorization: Bearer <key>`, while
 #   /health and the UI shell stay reachable.
+# - Publishing through `tailscale serve` sends the browser Origin, and the admin
+#   session exchange rejects one that is not allow-listed with 403. A remote UI
+#   therefore also sets OMNIVOICE_ALLOWED_ORIGINS in a drop-in.
 
 [Unit]
 Description=AI Studio — Audio Studio (VoiceStudio & OpenAI API, Port 61386)
