@@ -85,13 +85,13 @@ Adding a new always-on DX service: pick the next free port in `61300-61399`, wir
 
 ## 🥾 Boot Impact Policy (this is a gaming + dev box, not a server)
 
-Bazzite serves two conflicting jobs on the same hardware — play and develop — and every service enabled at boot is CPU/RAM/VRAM the game or the build isn't getting, plus slower cold start. What the build actually enables (`ujust boot-audit` is the live view):
+Bazzite serves two conflicting jobs on the same hardware — play and develop — and every service enabled at boot is CPU/RAM/VRAM the game or the build isn't getting, plus slower cold start. What the build actually enables (`ujust audit boot` is the live view):
 
 - **One-shot provisioning and hardware glue** — `ublue-system-setup`, `bazzite-dx-groups`, `ublue-os-libvirt-workarounds`, `swtpm-workaround`, `ublue-nvctk-cdi`: run once and exit, no idle cost.
 - **Socket-activated units** — `cockpit.socket`, `docker.socket`, `podman.socket`, `virtqemud.socket` and its siblings: the daemon only spawns on first connection.
 - **Timers** — `uupd.timer` (updates).
 - **Two resident daemons, kept on purpose** — `pmcd` (~8 MB) backs Cockpit's PCP channel; `input-remapper` serves controller remapping, which is a gaming feature, not a dev one.
-- **Not the image's doing** — `tailscaled.service` and `sunshine.service` ship `preset: disabled` and are turned on by their own `ujust` recipes (`80-bazzite.just` and the Sunshine setup). They show up in `ujust boot-audit` as "enabled outside the image" and that is correct and intended — the audit reports facts, it does not label them violations.
+- **Not the image's doing** — `tailscaled.service` and `sunshine.service` ship `preset: disabled` and are turned on by their own `ujust` recipes (`80-bazzite.just` and the Sunshine setup). They show up in `ujust audit boot` as "enabled outside the image" and that is correct and intended — the audit reports facts, it does not label them violations.
 
 PCP's archival trio (`pmlogger`, `pmie`, `pmproxy`) is explicitly **disabled** by the build. On the G15 it held ~40 MB resident and wrote 2.9 GB under `/var/log/pcp`, logging the local host plus LAN and tailnet peers discovered by `pcp-zeroconf`. Live metrics need `pmcd` only — Cockpit's PCP channel connects to it directly. Start `pmlogger` by hand for an archive session if you ever want one.
 
@@ -102,7 +102,7 @@ Everything else — **NOMAD (Command Center, mysql, redis, nomad-llama, and any 
 User lingering is enabled on this host (`Linger=yes`). Consequently, an enabled user unit (`systemctl --user enable`) runs at **system boot** rather than graphical login, persisting across logouts.
 
 - **Rule:** `ujust ...-up` recipes must use `systemctl --user start`, never `enable`. User services (code-server, ide-tunnels, uxplay, nomad) remain strictly on-demand.
-- **Audit:** Use `ujust boot-audit` to detect unwanted boot-enabled units and configuration drift.
+- **Audit:** Use `ujust audit boot` to detect unwanted boot-enabled units and configuration drift.
 - **Exception:** `lock-on-session-start.service` is explicitly enabled by `ujust autologin-setup` to ensure the session locks immediately upon remote headless boot.
 
 ## 🏗️ Architecture
@@ -190,7 +190,7 @@ ostree performs a three-way merge on `/etc` at deployment time, so a local chang
 1. Prefer `/usr` whenever the mechanism allows it. Rootless Quadlet is the notable case where it does not — see the Key Directories note.
 2. A unit listed in `build_files/20-services.sh` declares intent and documents a dependency. Do not treat it as a guarantee, and do not "fix" a disabled unit by re-declaring it.
 3. Runtime provisioning (`bazzite-dx-groups`) is the reliable path for anything that must actually be true on an existing host. It ran successfully on the very boot where the declarative unit enablement did not.
-4. `ujust boot-audit` reports both directions of divergence. The direction that hurts is the quiet one — what the image enables and the host does not.
+4. `ujust audit boot` reports both directions of divergence. The direction that hurts is the quiet one — what the image enables and the host does not.
 
 ### Rules
 

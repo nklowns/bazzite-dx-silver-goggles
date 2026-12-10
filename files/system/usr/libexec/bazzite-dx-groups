@@ -309,7 +309,7 @@ ClearAutologinObstacles() {
 	#
 	# So the division is: this function removes what fights the user (a wizard that rewrites
 	# autologin on every boot, and its stale drop-in), and the user owns the setting through the
-	# UI. `ujust boot-audit` reports what is effective, so the visibility is not lost — only the
+	# UI. `ujust audit boot` reports what is effective, so the visibility is not lost — only the
 	# imposition is.
 	if [ "${#admins[@]}" -gt 1 ]; then
 		echo "Note: multiple human members of wheel (${admins[*]}). Autologin is configured in" \
