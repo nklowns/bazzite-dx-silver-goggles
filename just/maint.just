@@ -108,16 +108,12 @@ check:
             echo "❌ Quadlet image not pinned by @sha256 digest: $cfile"
             rc=1
         fi
-        if grep -qE '^PublishPort=0\.0\.0\.0:' "$cfile"; then
-            echo "❌ Quadlet publishes on 0.0.0.0 (must bind 127.0.0.1): $cfile"
-            rc=1
-        fi
-        port="$(sed -n 's/^PublishPort=127\.0\.0\.1:\([0-9]\+\).*/\1/p' "$cfile" | head -1)"
-        if [ -n "$port" ] && ((port >= 61400 && port <= 61499)); then
-            echo "❌ Quadlet uses the project range 61400-61499 (owner projects, not the image): $cfile"
-            rc=1
-        fi
     done < <(find files/system/etc/containers/systemd/users/ -type f -name '*.container' -print0 2>/dev/null || true)
+    # Full podman publish syntax ([[ip]:][hostPort:]containerPort[/proto]): the
+    # old inline match only saw "127.0.0.1:<port>", so PublishPort=61400:80,
+    # [::1]:…, LAN IPs and Network=host units slipped through.
+    echo "Checking Quadlet publish rules (loopback only, project range excluded)..."
+    python3 scripts/check-quadlet-ports.py || rc=1
     if grep -rnE 'ss -tln[p]? .*grep -q .*:[0-9]+' files/justfiles/ files/system/usr/bin/ 2>/dev/null; then
         echo "❌ Unfiltered 'ss -tln | grep :<port>' found (false-positives on tailscale serve; use ss -tlnH 'src 127.0.0.1 sport = :<port>')"
         rc=1
@@ -125,6 +121,7 @@ check:
     bash scripts/test-dx-svc.sh || rc=1
     bash scripts/test-dx-helpers.sh || rc=1
     bash scripts/test-gpu-unlock-status.sh || rc=1
+    bash scripts/test-quadlet-ports.sh || rc=1
     python3 -c '
     import glob, os, re, sys
     from collections import defaultdict
