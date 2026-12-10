@@ -220,6 +220,25 @@ jobs:
           echo "publish_result=${{ needs.publish.result }}"
           echo "publish_digest=${{ needs.publish.outputs.digest }}"
 
+  # Isolates the two remaining differences between debug-sign (which ran) and
+  # sign (which is skipped): the exact expression, and the environment.
+  debug-if:
+    name: Debug sign expression
+    needs: publish
+    if: ${{ github.ref == 'refs/heads/main' && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "expression true"
+
+  debug-env:
+    name: Debug publish environment
+    needs: publish
+    if: always()
+    runs-on: ubuntu-latest
+    environment: publish
+    steps:
+      - run: echo "environment publish allowed"
+
   # Signing and the moving pointers live in their own job behind the protected
   # `publish` environment, whose deployment branch policy only allows main.
   # A pull request that edits this workflow cannot reach the key.
