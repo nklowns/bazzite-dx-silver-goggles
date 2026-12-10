@@ -51,12 +51,20 @@ static double bench(cublasHandle_t h, int n, cudaDataType_t type,
 				    ? CUBLAS_GEMM_DEFAULT
 				    : CUBLAS_GEMM_DEFAULT_TENSOR_OP;
 
-	auto run = [&] {
-		BK(cublasGemmEx(h, CUBLAS_OP_N, CUBLAS_OP_N, n, n, n, &alpha, A,
-				type, n, B, type, n, &beta, C, CUDA_R_32F, n,
-				comp, algo));
+	// Return the status explicitly. A lambda that only returns on the error path
+	// is undefined behaviour (falling off the end of a non-void function) and gcc
+	// then assumes the error branch is the only path, printing "cublas: 0" for
+	// every successful call.
+	auto gemm = [&]() -> cublasStatus_t {
+		return cublasGemmEx(h, CUBLAS_OP_N, CUBLAS_OP_N, n, n, n, &alpha,
+				    A, type, n, B, type, n, &beta, C, CUDA_R_32F,
+				    n, comp, algo);
 	};
-	run();
+	cublasStatus_t st = gemm();
+	if (st != CUBLAS_STATUS_SUCCESS) {
+		fprintf(stderr, "cublas: %d\n", (int)st);
+		return 0;
+	}
 	CK(cudaDeviceSynchronize());
 
 	cudaEvent_t start, stop;
@@ -65,7 +73,11 @@ static double bench(cublasHandle_t h, int n, cudaDataType_t type,
 	double best = 0;
 	for (int i = 0; i < runs; i++) {
 		CK(cudaEventRecord(start));
-		run();
+		st = gemm();
+		if (st != CUBLAS_STATUS_SUCCESS) {
+			fprintf(stderr, "cublas: %d\n", (int)st);
+			return 0;
+		}
 		CK(cudaEventRecord(stop));
 		CK(cudaEventSynchronize(stop));
 		float ms = 0;
@@ -83,6 +95,10 @@ static double bench(cublasHandle_t h, int n, cudaDataType_t type,
 int main(int argc, char **argv)
 {
 	const int n = argc > 1 ? atoi(argv[1]) : 8192;
+	if (n < 4096)
+		fprintf(stderr,
+			"note: N=%d is too small for a stable BF16/FP32 ratio; use 8192\n",
+			n);
 	cublasHandle_t h;
 	BK(cublasCreate(&h));
 	BK(cublasSetMathMode(h, CUBLAS_DEFAULT_MATH));

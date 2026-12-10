@@ -44,61 +44,22 @@ and not done here.
 
 ## Updating the pinned source
 
-The pin lives in `.github/gpu-unlock.env` (`GPU_UNLOCK_REPO`,
-`GPU_UNLOCK_REF`, `GPU_UNLOCK_DEVICES`) and is read by both
-`.github/workflows/kmod-sign.yml` and `.github/workflows/kmod-compile-test.yml`.
+The pin lives in `.github/gpu-unlock.env` and is read by both kmod workflows;
 `just check` fails if a workflow hardcodes the ref again.
+`scripts/verify-gpu-unlock-source.sh` refuses a ref whose source no longer
+carries every ID in `GPU_UNLOCK_DEVICES`, and Renovate proposes bumps as pull
+requests (never automerged). The upstream regression that keeps the pin at
+1.0.0, the guard evidence and the bump checklist are in
+[`GPU-UNLOCK.md`](./GPU-UNLOCK.md).
 
-It points to upstream `Zagitta/gpu-unlock` at commit
-`990a14e9b7dc8eaad8e6925133aa0e8382efe6cf`, the last commit that carries the
-GA106M laptop IDs (`0x2520`, `0x2560`, merged as PR #160). Upstream 2.0 rebuilt
-the allowlist in `recipes.c` and **dropped both**; the regression is tracked in
-`#212`, `#312`, `#329`, with PRs `#212` (restore the IDs) and `#394` (accept
-cards by address) still open. A bump to such a ref compiles, signs, loads and
-unlocks nothing, which is why:
+## Host delivery
 
-- `scripts/verify-gpu-unlock-source.sh` fails the workflow when the pinned
-  source no longer carries every ID in `GPU_UNLOCK_DEVICES`;
-- `build.yml` runs the compile check on every pull request;
-- Renovate proposes the bump as a PR (`git-refs` datasource, never
-  automerged) so the guard and the compile check decide, not the calendar;
-- the host-side `gpu-unlock-status` requires a `gpu_unlock: unlocked` line for
-  the current boot, so a module that loads but does not match the card is not
-  reported as healthy.
-
-Bump deliberately, and only with the device guard green.
-
-## Host state, bootc, and the exit path
-
-The delivery mechanism is `rpm-ostree initramfs-etc --track=/etc/gpu-unlock`
-plus the host kargs `firmware_class.path` and `gpu_unlock.targets`. That is the
-lightweight path documented by `man rpm-ostree` (no dracut regeneration), and
-it is what keeps the NVIDIA firmware out of the public image.
-
-**It does not survive a switch to bootc.** The booted deployment origin is:
-
-```ini
-[origin]
-container-image-reference=ostree-image-signed:docker://ghcr.io/nklowns/bazzite-dx-silver-goggles:latest
-
-[rpmostree]
-initramfs-etc=/etc/gpu-unlock;
-```
-
-bootc marks any `[rpmostree]` origin as incompatible
-(`origin_has_rpmostree_stuff`) and writes the new deployment's origin from
-`origin_from_imageref()`, which emits only `[origin]`. `initramfs-etc` is
-therefore *not* inherited: the module stays in `/usr`, the firmware never
-reaches the new initramfs, and the unlock disappears silently. (`bootc upgrade`
-only refuses outright when the deployment has no image reference; this one
-does.) Today the host is rpm-ostree-managed and Fedora 45 Atomic Desktops are
-still rpm-ostree, so this is a migration risk, not a current break.
-
-The bootc-compatible exit path is the one bootc documents: build a
-**machine-local derived image** with the firmware baked into
-`/usr/lib/firmware/gpu-unlock/610.43.03/` (NVIDIA's licence allows local use,
-not redistribution, so this stays out of GHCR). `ujust dx doctor` warns when
-the kargs are present but the overlay is no longer applied.
+`rpm-ostree initramfs-etc --track=/etc/gpu-unlock` plus the kargs
+`firmware_class.path` and `gpu_unlock.targets`. This is the lightweight path
+documented by `man rpm-ostree` (no dracut regeneration), and it is what keeps
+the NVIDIA firmware out of the public image. It does **not** survive a switch to
+bootc: the mechanism, the origin evidence and the exit path are in
+[`GPU-UNLOCK.md`](./GPU-UNLOCK.md#rota-bootc-quando-o-gerenciador-mudar).
 
 ## Status & Proven Findings
 

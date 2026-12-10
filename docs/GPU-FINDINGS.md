@@ -15,6 +15,9 @@ de energia) que a imagem pode codificar de forma declarativa.
 > local) vive no ledger do harness do usuário. Aqui fica só o que a imagem pode
 > afirmar sobre hardware e driver.
 
+> **Unlock**: a capacidade opcional `gpu_unlock`, a medição e o runbook estão em
+> [`GPU-UNLOCK.md`](./GPU-UNLOCK.md).
+
 **Topologia medida neste host (Dell G15 5520, RTX 3060 Mobile, `10DE:2560`).**
 O painel interno é da **iGPU**: `card1-eDP-1` (`i915`, `8086:46a6`). A saída
 **HDMI é da dGPU**: `card0-HDMI-A-1` (`nvidia`, `01:00.0`). Consequência prática:
