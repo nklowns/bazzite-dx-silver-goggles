@@ -159,8 +159,9 @@ against `1.022` (+5.5 %) and peak `2915` against `2589` MiB (+326 MiB). Three ru
 inside a 0.8 % RTF band and repeat the resident peak, and all 12 cases are slower — a uniform step,
 not an outlier pulling an average. The older side is a single round taken inside a boot session
 shared with this pin's first run, so kernel and driver were the same on both sides and are not the
-explanation. Recorded as a measured delta, not a verdict on the release: transcription and speaker
-identity are unchanged, and this pin is the reference the next bump is measured against.
+explanation; within the precision of the measurement, the pin is what is left. Recorded as a
+measured delta, not a verdict on the release: transcription and speaker identity are unchanged, and
+this pin is the reference the next bump is measured against.
 
 A **headroom guard that demands free VRAM before every TTS call refuses work while the engine is
 already resident.** On a 6 GiB card two long generations back to back leave ~2.9 GiB free; a client
