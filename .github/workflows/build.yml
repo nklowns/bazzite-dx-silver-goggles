@@ -230,6 +230,32 @@ jobs:
     steps:
       - run: echo "expression true"
 
+  # The halves of that expression, evaluated in a job `if` (not in a step, where
+  # debug-sign printed the same values and both looked correct).
+  debug-if-ref:
+    name: Debug if ref half
+    needs: publish
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "ref half true: ${{ github.ref }}"
+
+  debug-if-result:
+    name: Debug if result half
+    needs: publish
+    if: ${{ needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "result half true: ${{ needs.publish.result }}"
+
+  debug-if-digest:
+    name: Debug if digest output
+    needs: publish
+    if: ${{ needs.publish.outputs.digest != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "digest output true: ${{ needs.publish.outputs.digest }}"
+
   debug-env:
     name: Debug publish environment
     needs: publish
