@@ -81,7 +81,7 @@ This is a developer workstation — arbitrary projects spin up arbitrary dev ser
 
 Adding a new always-on DX service: pick the next free port in `61300-61399`, wire it the same way (compose/env + firewalld service XML + `ujust` echoes/URLs), and add a row here.
 
-**`61400-61499` is not this image's range.** It belongs to the owner's projects (the autonomous media studio uses `61401` StemDeck and `61402` PixlStash). An image unit must never publish there. `scripts/check-quadlet-ports.py` (run by `just check`) parses the full `PublishPort=` syntax — `[[ip]:][hostPort:]containerPort[/proto]` — so a bare `61400:80`, `[::1]:…`, a LAN IP or a random host port all fail, and every publish must bind `127.0.0.1`. `Network=host` units are reported instead of failed: their ports come from the app config, which the checker cannot see, so they need a manual look (today: mediamtx, rustdesk hbbr/hbbs).
+**`61400-61499` is not this image's range.** It belongs to the owner's projects (the autonomous media studio uses `61401` StemDeck and `61402` PixlStash). An image unit must never publish there. `scripts/check-quadlet-ports.py` (run by `just check`) parses the full `PublishPort=` syntax — `[[ip]:][hostPort:]containerPort[/proto]` — so a bare `61400:80`, `[::1]:…`, a LAN IP or a random host port all fail, and every publish must bind `127.0.0.1`. `Network=host` units are reported instead of failed: their ports come from the app config, which the checker cannot see, so they need a manual look (today: mediamtx).
 
 ## 🥾 Boot Impact Policy (this is a gaming + dev box, not a server)
 

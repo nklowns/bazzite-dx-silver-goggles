@@ -94,8 +94,6 @@ resolve_unit() {
 	tor | mesh-tor) mapped="mesh-tor" ;;
 	i2p | i2pd | mesh-i2pd) mapped="mesh-i2pd" ;;
 	trawl | mesh-trawl) mapped="mesh-trawl" ;;
-	hbbr | rustdesk-hbbr) mapped="rustdesk-hbbr" ;;
-	hbbs | rustdesk-hbbs) mapped="rustdesk-hbbs" ;;
 	*) mapped="$raw" ;;
 	esac
 	if [[ -f "$UNIT_DIR/${mapped}.container" ]]; then

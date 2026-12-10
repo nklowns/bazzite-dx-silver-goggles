@@ -206,11 +206,10 @@ test_tmpfiles_srv_contract() {
 	)"
 	chmod 644 "${tf_tmp}/audit.conf"
 	count="$(wc -l <<<"$list")"
-	[[ "$count" -ge 15 ]]
+	[[ "$count" -ge 14 ]]
 	grep -qxF '/var/srv/visual/models' <<<"$list"
 	grep -qxF '/var/srv/audio/tts/models' <<<"$list"
 	grep -qxF '/var/srv/nomad/mysql' <<<"$list"
-	grep -qxF '/var/srv/rustdesk' <<<"$list"
 }
 
 assert_ok "tmpfiles.d: declares /var/srv +C targets for nomad, visual & audio" test_tmpfiles_srv_contract
