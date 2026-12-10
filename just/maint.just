@@ -159,6 +159,8 @@ check:
                 fi
             done < <(grep -hoP '(?<=^Image=)\S+' "$cfile" 2>/dev/null || true)
         done < <(find files/system/etc/containers/systemd/users/ -type f -name '*.container' -print0 2>/dev/null || true)
+    else
+        echo "SKIP: skopeo not installed; cannot validate Quadlet image reachability." >&2
     fi
     if [ "$rc" -ne 0 ]; then
       echo "❌ just check: one or more validations failed (see above)."

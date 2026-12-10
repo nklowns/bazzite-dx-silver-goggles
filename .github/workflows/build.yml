@@ -43,8 +43,11 @@ jobs:
           command -v just >/dev/null && exit 0
           cargo install just --locked
 
-      - name: Install shell interpreters for syntax checks
-        run: sudo apt-get update -q && sudo apt-get install -qy zsh fish
+      - name: Install shell interpreters and skopeo for the validation gates
+        # skopeo is what makes `just check` validate Quadlet image reachability;
+        # without it that block prints nothing and skips, so a GC'd digest (as
+        # happened to the old llama-swap tag) only surfaces at pull time.
+        run: sudo apt-get update -q && sudo apt-get install -qy zsh fish skopeo
 
       - name: Validation
         run: just check
