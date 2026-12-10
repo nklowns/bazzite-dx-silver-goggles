@@ -238,7 +238,8 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
-      - run: echo "ref half true: ${{ github.ref }}"
+      - run: |
+          echo "ref half true: ${{ github.ref }}"
 
   debug-if-result:
     name: Debug if result half
@@ -246,7 +247,8 @@ jobs:
     if: ${{ needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - run: echo "result half true: ${{ needs.publish.result }}"
+      - run: |
+          echo "result half true: ${{ needs.publish.result }}"
 
   debug-if-digest:
     name: Debug if digest output
@@ -254,7 +256,8 @@ jobs:
     if: ${{ needs.publish.outputs.digest != '' }}
     runs-on: ubuntu-latest
     steps:
-      - run: echo "digest output true: ${{ needs.publish.outputs.digest }}"
+      - run: |
+          echo "digest output true: ${{ needs.publish.outputs.digest }}"
 
   debug-env:
     name: Debug publish environment
