@@ -141,24 +141,26 @@ CAM++ for speaker similarity.
 | offload | WER | SIM | RTF | peak VRAM |
 | :--- | :--- | :--- | :--- | :--- |
 | on | 0.0152 | 0.8163 | 1.082 | 2889 MiB |
-| off (model resident) | 0.0152 | 0.8163 | 1.074 | 2915 MiB |
+| off (model resident) | 0.0152 | 0.8163 | 1.074–1.082 | 2915 MiB |
 
 The bump to this pin changed neither transcription nor speaker identity: WER and SIM matched the
 pin it replaced case by case, including the `sad` outlier at 0.5951 — the part a model change
 breaks silently. That match is what a bump has to show.
 
-**Offload is not the knob it looked like.** Measured on this card, switching it moves the footprint
-by 26 MiB between two runs of the same pin — noise, not configuration — while RTF moves by under
-1 %. So a several-hundred-megabyte or several-percent step between pins is real and has to be
-explained, not waved off as a different setting. A paired comparison is still run with the same
-offload state on both sides — not because the setting explains the numbers, but so it stops being
-available as the excuse.
+**Offload is not the knob it looked like.** Switching it on the same pin moves the footprint by
+26 MiB — the two resident runs landed on the same peak, and the lower one belongs to the offload-on
+run — while RTF moves by under 1 %. So a several-hundred-megabyte or several-percent step between
+pins is real and has to be explained, not waved off as a different setting. A paired comparison is
+still run with the same offload state on both sides — not because the setting explains the numbers,
+but so it stops being available as the excuse.
 
-Paired against the pin it replaced with offload matched (resident model both sides): RTF `1.074` vs
-`1.022`, peak `2915` vs `2589` MiB. Two independent runs of this pin landed 26 MiB apart, so the
-larger footprint is consistent; the RTF step is ~5 % on one round per side while the GPU driver
-changed between the two records. Take it as an item to reproduce on the next bump, not as a
-regression verdict — and if it holds, attribute it before pinning the cause on the version.
+Paired against the pin it replaced with offload matched, this pin is slower and heavier: RTF `1.074`
+against `1.022` (+5.5 %) and peak `2915` against `2589` MiB (+326 MiB). Three runs of this pin stay
+inside a 0.8 % RTF band and repeat the resident peak, and all 12 cases are slower — a uniform step,
+not an outlier pulling an average. The older side is a single round taken inside a boot session
+shared with this pin's first run, so kernel and driver were the same on both sides and are not the
+explanation. Recorded as a measured delta, not a verdict on the release: transcription and speaker
+identity are unchanged, and this pin is the reference the next bump is measured against.
 
 A **headroom guard that demands free VRAM before every TTS call refuses work while the engine is
 already resident.** On a 6 GiB card two long generations back to back leave ~2.9 GiB free; a client
