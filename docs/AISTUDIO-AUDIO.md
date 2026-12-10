@@ -130,3 +130,38 @@ measured: `/model/loaded` reports `device: cpu`, `vram_mb: 0`, and the container
 ~150 MiB of the card (533 MiB total including the desktop) where a warm engine held ~2.4 GiB. So
 "idle" and "stopped" are different states: `ujust audio down` is what returns the whole card, and
 the next request reclaims the VRAM on its own.
+
+## Measured baseline and rollback
+
+A pin is not accepted because the tag exists. TTS quality is measured against a fixed corpus before
+a bump counts as validated, and the same protocol is used for both sides of a comparison: one voice
+(`2f8d1c7e`), seed `42`, 12 pt-BR cases, Whisper large-v3-turbo plus Parakeet TDT v3 on CPU for WER,
+CAM++ for speaker similarity.
+
+| Pin | WER | SIM | RTF | peak VRAM |
+| :--- | :--- | :--- | :--- | :--- |
+| `0.6.0` (current) | 0.0152 | 0.8163 | 1.082 | 2889 MiB |
+| `0.5.9` (rollback) | 0.0152 | 0.8163 | see caveat | 2589 MiB |
+
+WER and SIM matched case by case, including the `sad` outlier at 0.5951, so the bump changed
+neither transcription nor speaker identity. The RTF and VRAM columns are **not** a clean comparison:
+`0.6.0` is the first pin where engine offload is a knob rather than a constant, one alignment metric
+tracked upstream is absent from it, and peak VRAM moves with the offload setting alone. Compare a
+future bump against the row for the pin it replaces, and re-measure rather than subtract.
+
+Rollback is one line, and it does not depend on the tag still meaning what it meant:
+
+```text
+ghcr.io/voicestudio-labs/voicestudio:0.5.9@sha256:9482dc2487f6f735dff686b3a96b8c4e51cfdd2ea581aa694638239c9b4edebc
+```
+
+That reference is still published and the image is cached on this host, so rolling back works
+offline. The registry behind it is a mirror of the upstream project — when a mirror disappears, the
+digest is the only part that survives, which is why the pin carries it.
+
+One trap belongs here rather than in the client that hit it: **a headroom guard that demands free
+VRAM before every TTS call refuses work while the engine is already resident.** On a 6 GiB card two
+long generations back to back leave ~2.9 GiB free; a client holding a ~3 GiB floor aborts the second
+and reports a loaded LLM that is not there. `/model/loaded` is the probe — a warm engine has no
+headroom to restore, so the check must treat "already resident" as satisfied instead of testing the
+free pool unconditionally.
