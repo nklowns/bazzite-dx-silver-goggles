@@ -112,6 +112,11 @@ check:
             echo "❌ Quadlet publishes on 0.0.0.0 (must bind 127.0.0.1): $cfile"
             rc=1
         fi
+        port="$(sed -n 's/^PublishPort=127\.0\.0\.1:\([0-9]\+\).*/\1/p' "$cfile" | head -1)"
+        if [ -n "$port" ] && ((port >= 61400 && port <= 61499)); then
+            echo "❌ Quadlet uses the project range 61400-61499 (owner projects, not the image): $cfile"
+            rc=1
+        fi
     done < <(find files/system/etc/containers/systemd/users/ -type f -name '*.container' -print0 2>/dev/null || true)
     if grep -rnE 'ss -tln[p]? .*grep -q .*:[0-9]+' files/justfiles/ files/system/usr/bin/ 2>/dev/null; then
         echo "❌ Unfiltered 'ss -tln | grep :<port>' found (false-positives on tailscale serve; use ss -tlnH 'src 127.0.0.1 sport = :<port>')"
@@ -194,7 +199,15 @@ check:
 [group('Just')]
 fix:
     #!/usr/bin/env bash
-    find . -type f -name "*.just" -not -path "./.claude/*" -not -path "./output/*" | while read -r file; do
+    ignore=()
+    while IFS= read -r -d '' p; do
+        if [[ $p == */ ]]; then
+            ignore+=(-not -path "./${p}*")
+        else
+            ignore+=(-not -path "./${p}")
+        fi
+    done < <(git ls-files -z --others --ignored --exclude-standard --directory 2>/dev/null || true)
+    find . -type f -name "*.just" -not -path "./.git/*" "${ignore[@]}" | while read -r file; do
     	echo "Fixing syntax: $file"
     	just --unstable --fmt -f "$file"
     done
@@ -213,11 +226,22 @@ verify img="localhost/{{ image_name }}:{{ default_tag }}":
 lint:
     #!/usr/bin/env bash
     set -eou pipefail
+    # Ignored local state (.contrib, output, tool dirs, archives) is not shipped and
+    # does not exist in CI; scanning it made this gate fail here and pass there.
+    # Ask git which paths it ignores instead of naming them.
+    ignore=()
+    while IFS= read -r -d '' p; do
+        if [[ $p == */ ]]; then
+            ignore+=(-not -path "./${p}*")
+        else
+            ignore+=(-not -path "./${p}")
+        fi
+    done < <(git ls-files -z --others --ignored --exclude-standard --directory 2>/dev/null || true)
     # 1. ShellCheck for Bash/Sh — containerized by default (hermetic build tooling);
     # host binary (dnf/brew) only as fallback. Batched in a single run so the
     # tool's exit code propagates (find -exec ';' silently swallows failures).
     echo "Running ShellCheck on Bash/Sh scripts..."
-    mapfile -d '' bash_scripts < <(/usr/bin/find . -type f -not -path "./.git/*" -not -path "./.claude/*" -not -path "./.contrib/*" -not -path "./output/*" \( -iname "*.sh" -o -exec grep -qE '^#!.*(\<bash\>|\<sh\>)' {} \; \) -print0)
+    mapfile -d '' bash_scripts < <(/usr/bin/find . -type f -not -path "./.git/*" "${ignore[@]}" \( -iname "*.sh" -o -exec grep -qE '^#!.*(\<bash\>|\<sh\>)' {} \; \) -print0)
     if [ "${#bash_scripts[@]}" -eq 0 ]; then
         echo "No Bash/Sh scripts found."
     elif command -v "${PODMAN}" &>/dev/null; then
@@ -235,7 +259,7 @@ lint:
     # Missing interpreter is a hard error: find -exec used to swallow it and CI
     # stayed green while never checking anything.
     echo "Running syntax check on Zsh scripts..."
-    mapfile -d '' zsh_files < <(/usr/bin/find . -type f -not -path "./.git/*" -not -path "./.claude/*" -not -path "./.contrib/*" -not -path "./output/*" \( -iname "*.zsh" -o -exec grep -qE '^#!.*\<zsh\>' {} \; \) -print0)
+    mapfile -d '' zsh_files < <(/usr/bin/find . -type f -not -path "./.git/*" "${ignore[@]}" \( -iname "*.zsh" -o -exec grep -qE '^#!.*\<zsh\>' {} \; \) -print0)
     if [ "${#zsh_files[@]}" -eq 0 ]; then
         echo "No Zsh scripts found."
     elif command -v zsh &>/dev/null; then
@@ -250,7 +274,7 @@ lint:
 
     # 3. Fish Syntax Check — same rules as Zsh above.
     echo "Running syntax check on Fish scripts..."
-    mapfile -d '' fish_files < <(/usr/bin/find . -type f -not -path "./.git/*" -not -path "./.claude/*" -not -path "./.contrib/*" -not -path "./output/*" \( -iname "*.fish" -o -exec grep -qE '^#!.*\<fish\>' {} \; \) -print0)
+    mapfile -d '' fish_files < <(/usr/bin/find . -type f -not -path "./.git/*" "${ignore[@]}" \( -iname "*.fish" -o -exec grep -qE '^#!.*\<fish\>' {} \; \) -print0)
     if [ "${#fish_files[@]}" -eq 0 ]; then
         echo "No Fish scripts found."
     elif command -v fish &>/dev/null; then
@@ -268,11 +292,19 @@ lint:
 format:
     #!/usr/bin/env bash
     set -eoux pipefail
+    ignore=()
+    while IFS= read -r -d '' p; do
+        if [[ $p == */ ]]; then
+            ignore+=(-not -path "./${p}*")
+        else
+            ignore+=(-not -path "./${p}")
+        fi
+    done < <(git ls-files -z --others --ignored --exclude-standard --directory 2>/dev/null || true)
     # 1. shfmt for Bash/Sh — containerized by default (hermetic build tooling);
     # host binary (dnf/brew) only as fallback. Batched: one container per tool,
     # exit code propagates (find -exec ';' silently swallows failures).
     echo "Formatting Bash/Sh scripts..."
-    mapfile -d '' bash_scripts < <(/usr/bin/find . -type f -not -path "./.git/*" -not -path "./.claude/*" -not -path "./.contrib/*" -not -path "./output/*" \( -iname "*.sh" -o -exec grep -qE '^#!.*(\<bash\>|\<sh\>)' {} \; \) -print0)
+    mapfile -d '' bash_scripts < <(/usr/bin/find . -type f -not -path "./.git/*" "${ignore[@]}" \( -iname "*.sh" -o -exec grep -qE '^#!.*(\<bash\>|\<sh\>)' {} \; \) -print0)
     if [ "${#bash_scripts[@]}" -eq 0 ]; then
         echo "No Bash/Sh scripts found."
     elif command -v "${PODMAN}" &>/dev/null; then
@@ -288,7 +320,7 @@ format:
 
     # 2. shfmt for Zsh
     echo "Formatting Zsh scripts..."
-    mapfile -d '' zsh_scripts < <(/usr/bin/find . -type f -not -path "./.git/*" -not -path "./.claude/*" -not -path "./.contrib/*" -not -path "./output/*" \( -iname "*.zsh" -o -exec grep -qE '^#!.*\<zsh\>' {} \; \) -print0)
+    mapfile -d '' zsh_scripts < <(/usr/bin/find . -type f -not -path "./.git/*" "${ignore[@]}" \( -iname "*.zsh" -o -exec grep -qE '^#!.*\<zsh\>' {} \; \) -print0)
     if [ "${#zsh_scripts[@]}" -eq 0 ]; then
         echo "No Zsh scripts found."
     elif command -v "${PODMAN}" &>/dev/null; then
@@ -305,7 +337,7 @@ format:
     # 3. fish_indent for Fish (part of the fish package) — loop so a failure
     # propagates via set -e; missing tool is a hard error, not a silent skip.
     echo "Formatting Fish scripts..."
-    mapfile -d '' fish_files < <(/usr/bin/find . -type f -not -path "./.git/*" -not -path "./.claude/*" -not -path "./.contrib/*" -not -path "./output/*" \( -iname "*.fish" -o -exec grep -qE '^#!.*\<fish\>' {} \; \) -print0)
+    mapfile -d '' fish_files < <(/usr/bin/find . -type f -not -path "./.git/*" "${ignore[@]}" \( -iname "*.fish" -o -exec grep -qE '^#!.*\<fish\>' {} \; \) -print0)
     if [ "${#fish_files[@]}" -eq 0 ]; then
         echo "No Fish scripts found."
     elif command -v fish_indent &>/dev/null; then
