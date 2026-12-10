@@ -6,7 +6,7 @@
 # (Python site-packages sync, ComfyUI core update, models, LivePortrait) live here.
 # ==============================================================================
 
-# Gerenciar AI Studio Visual (ComfyUI :61384). Opções: status | up | down | restart | logs | remote | boot | prefetch | sync | pkg-sync | update | install | versions | pull-models | animate | purge | fix-perms | shell | container-shell | audio-nodes
+# Gerenciar AI Studio Visual (ComfyUI :61384). Opções: status | up | down | restart | logs | remote | boot | prefetch | sync | pkg-sync | update | install | versions | pull-models | build-sdcpp | animate | purge | fix-perms | shell | container-shell | audio-nodes
 [group('services')]
 visual ACTION="" *ARGS:
     #!/usr/bin/env bash
@@ -24,8 +24,9 @@ visual ACTION="" *ARGS:
             echo
             OPT="$(ugum choose --header "AI Studio Visual (ComfyUI :61384):" \
                 "status" "up" "down" "restart" "logs" "remote" "boot" "prefetch" \
-                "sync" "pkg-sync" "update" "versions" "pull-models" "purge" \
-                "fix-perms" "shell" "container-shell" "audio-nodes")" || exit 0
+                "sync" "pkg-sync" "update" "install" "versions" "pull-models" \
+                "build-sdcpp" "animate" "purge" "fix-perms" "shell" \
+                "container-shell" "audio-nodes")" || exit 0
         else
             OPT="status"
         fi
