@@ -352,12 +352,11 @@ ConfigureCockpitPortLabel() {
 
 _EnsureNodatacow() {
 	local dir="$1"
-	local allow_nonempty="${2:-0}"
 	[ -d "$dir" ] || return 0
 	if lsattr -d "$dir" 2>/dev/null | awk '{print $1}' | grep -q 'C'; then
 		return 0
 	fi
-	if [ "$allow_nonempty" -eq 0 ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
+	if [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
 		echo "WARNING: $dir already has contents; cannot enable btrfs nodatacow (+C only" \
 			"affects files created after it is set). Existing data stays copy-on-write."
 		return 0
@@ -400,26 +399,16 @@ _EnsureSelinuxFcontext() {
 ConfigureSrvStorage() {
 	# Declarative /var/srv/* convergence driven by /usr/lib/tmpfiles.d/*.conf.
 	# tmpfiles.d owns directory creation (d) and declares btrfs nodatacow targets (h ... +C);
-	# this function converges +C on existing dirs, writes CACHEDIR.TAG markers, enforces
-	# RustDesk private key permissions, and registers SELinux container_file_t labels in one pass.
+	# this function converges +C on existing dirs, writes CACHEDIR.TAG markers, and registers
+	# SELinux container_file_t labels in one pass.
 	local tmpfiles_dir="${DX_TMPFILES_DIR:-/usr/lib/tmpfiles.d}"
 	[ -d "$tmpfiles_dir" ] || return 0
 
-	# 1. RustDesk private permissions (directory + ed25519 private key)
-	if [ -d /var/srv/rustdesk ]; then
-		chmod 0700 /var/srv/rustdesk 2>/dev/null || true
-		[ ! -f /var/srv/rustdesk/id_ed25519 ] || chmod 0600 /var/srv/rustdesk/id_ed25519 2>/dev/null || true
-	fi
-
-	# 2. Btrfs nodatacow (+C) for every /var/srv/* directory declared in tmpfiles.d
+	# 1. Btrfs nodatacow (+C) for every /var/srv/* directory declared in tmpfiles.d
 	local dir tf
 	while IFS= read -r dir; do
 		[ -n "$dir" ] || continue
-		if [ "$dir" = "/var/srv/rustdesk" ]; then
-			_EnsureNodatacow "$dir" 1
-		else
-			_EnsureNodatacow "$dir" 0
-		fi
+		_EnsureNodatacow "$dir"
 	done < <(
 		for tf in "$tmpfiles_dir"/*.conf; do
 			[ -r "$tf" ] || continue
@@ -427,12 +416,12 @@ ConfigureSrvStorage() {
 		done | sort -u
 	)
 
-	# 3. Backup exclusions (CACHEDIR.TAG) for bulk re-downloadable content
+	# 2. Backup exclusions (CACHEDIR.TAG) for bulk re-downloadable content
 	_EnsureCacheDirTag "/var/srv/nomad/storage" "Project NOMAD offline content (ZIM archives, model weights, maps)."
 	_EnsureCacheDirTag "/var/srv/visual" "AI Studio Visual offline content (model weights, checkpoints, LoRAs)."
 	_EnsureCacheDirTag "/var/srv/audio" "AI Audio Studio offline content (TTS/STT ONNX models, MusicGen, voices)."
 
-	# 4. SELinux container_file_t labeling — single `semanage fcontext -l` query for all roots
+	# 3. SELinux container_file_t labeling — single `semanage fcontext -l` query for all roots
 	command -v semanage >/dev/null 2>&1 || return 0
 	local listing
 	if ! listing=$(semanage fcontext -l 2>/dev/null); then
