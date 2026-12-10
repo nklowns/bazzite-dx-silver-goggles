@@ -138,18 +138,27 @@ a bump counts as validated, and the same protocol is used on both sides of the c
 (`2f8d1c7e`), seed `42`, 12 pt-BR cases, Whisper large-v3-turbo plus Parakeet TDT v3 on CPU for WER,
 CAM++ for speaker similarity.
 
-| | WER | SIM | RTF | peak VRAM |
+| offload | WER | SIM | RTF | peak VRAM |
 | :--- | :--- | :--- | :--- | :--- |
-| current pin | 0.0152 | 0.8163 | 1.082 | 2889 MiB |
+| on | 0.0152 | 0.8163 | 1.082 | 2889 MiB |
+| off (model resident) | 0.0152 | 0.8163 | 1.074 | 2915 MiB |
 
 The bump to this pin changed neither transcription nor speaker identity: WER and SIM matched the
-previous pin case by case, including the `sad` outlier at 0.5951 — the part a model change breaks
-silently. That match is what a bump has to show.
+pin it replaced case by case, including the `sad` outlier at 0.5951 — the part a model change
+breaks silently. That match is what a bump has to show.
 
-RTF and peak VRAM are recorded, not compared, and the reason is structural: engine offload became a
-setting in this pin, so a number taken under a different offload state measures configuration rather
-than version. Re-measure both sides with the same setting before calling any difference a
-regression.
+**Offload is not the knob it looked like.** Measured on this card, switching it moves the footprint
+by 26 MiB between two runs of the same pin — noise, not configuration — while RTF moves by under
+1 %. So a several-hundred-megabyte or several-percent step between pins is real and has to be
+explained, not waved off as a different setting. A paired comparison is still run with the same
+offload state on both sides — not because the setting explains the numbers, but so it stops being
+available as the excuse.
+
+Paired against the pin it replaced with offload matched (resident model both sides): RTF `1.074` vs
+`1.022`, peak `2915` vs `2589` MiB. Two independent runs of this pin landed 26 MiB apart, so the
+larger footprint is consistent; the RTF step is ~5 % on one round per side while the GPU driver
+changed between the two records. Take it as an item to reproduce on the next bump, not as a
+regression verdict — and if it holds, attribute it before pinning the cause on the version.
 
 A **headroom guard that demands free VRAM before every TTS call refuses work while the engine is
 already resident.** On a 6 GiB card two long generations back to back leave ~2.9 GiB free; a client
