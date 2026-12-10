@@ -202,79 +202,17 @@ jobs:
           echo "digest=$(cat "/tmp/digest.${tags[0]}")" >>"$GITHUB_OUTPUT"
           echo "Pushed ${#tags[@]} versioned tags"
 
-  # Temporary: the sign job has been skipped since the kmod-compile gate was
-  # added, with publish=success and ref=main. This prints the values the sign
-  # job's `if` sees, so the mismatch is measured instead of guessed. Remove it
-  # once the condition is fixed.
-  debug-sign:
-    name: Debug sign condition
-    needs: publish
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Print context
-        run: |
-          echo "ref=${{ github.ref }}"
-          echo "ref_name=${{ github.ref_name }}"
-          echo "event=${{ github.event_name }}"
-          echo "publish_result=${{ needs.publish.result }}"
-          echo "publish_digest=${{ needs.publish.outputs.digest }}"
-
-  # Isolates the two remaining differences between debug-sign (which ran) and
-  # sign (which is skipped): the exact expression, and the environment.
-  debug-if:
-    name: Debug sign expression
-    needs: publish
-    if: ${{ github.ref == 'refs/heads/main' && needs.publish.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "expression true"
-
-  # The halves of that expression, evaluated in a job `if` (not in a step, where
-  # debug-sign printed the same values and both looked correct).
-  debug-if-ref:
-    name: Debug if ref half
-    needs: publish
-    if: ${{ github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          echo "ref half true: ${{ github.ref }}"
-
-  debug-if-result:
-    name: Debug if result half
-    needs: publish
-    if: ${{ needs.publish.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          echo "result half true: ${{ needs.publish.result }}"
-
-  debug-if-digest:
-    name: Debug if digest output
-    needs: publish
-    if: ${{ needs.publish.outputs.digest != '' }}
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          echo "digest output true: ${{ needs.publish.outputs.digest }}"
-
-  debug-env:
-    name: Debug publish environment
-    needs: publish
-    if: always()
-    runs-on: ubuntu-latest
-    environment: publish
-    steps:
-      - run: echo "environment publish allowed"
-
   # Signing and the moving pointers live in their own job behind the protected
   # `publish` environment, whose deployment branch policy only allows main.
   # A pull request that edits this workflow cannot reach the key.
   sign:
     name: Sign and move pointers
     needs: publish
-    if: ${{ github.ref == 'refs/heads/main' && needs.publish.result == 'success' }}
+    # !cancelled() is not decoration: publish needs kmod-compile, which is
+    # skipped on push, and a skipped ancestor propagates to jobs that need it.
+    # Without an explicit "continue despite the skip", this job is skipped even
+    # when the expression below is true.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: publish
