@@ -155,9 +155,10 @@ Rollback is one line, and it does not depend on the tag still meaning what it me
 ghcr.io/voicestudio-labs/voicestudio:0.5.9@sha256:9482dc2487f6f735dff686b3a96b8c4e51cfdd2ea581aa694638239c9b4edebc
 ```
 
-That reference is still published and the image is cached on this host, so rolling back works
-offline. The registry behind it is a mirror of the upstream project — when a mirror disappears, the
-digest is the only part that survives, which is why the pin carries it.
+That reference resolves in the registry, and `podman image exists` tells you whether the local cache
+can serve a rollback without network — check it rather than assuming, since a prune removes the
+cache and not the digest. The registry behind the pin is a mirror of the upstream project: when a
+mirror disappears, the digest is the only part that survives, which is why the pin carries it.
 
 One trap belongs here rather than in the client that hit it: **a headroom guard that demands free
 VRAM before every TTS call refuses work while the engine is already resident.** On a 6 GiB card two
