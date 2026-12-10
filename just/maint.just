@@ -114,6 +114,11 @@ check:
     # [::1]:…, LAN IPs and Network=host units slipped through.
     echo "Checking Quadlet publish rules (loopback only, project range excluded)..."
     python3 scripts/check-quadlet-ports.py || rc=1
+    # The image describes generic capabilities: a real home path, a local
+    # project name or the real tailnet address belongs to the project that
+    # needs it, not to files/system or the ujust recipes.
+    echo "Checking the image layer for personal paths and project references..."
+    python3 scripts/check-image-layer.py || rc=1
     if grep -rnE 'ss -tln[p]? .*grep -q .*:[0-9]+' files/justfiles/ files/system/usr/bin/ 2>/dev/null; then
         echo "❌ Unfiltered 'ss -tln | grep :<port>' found (false-positives on tailscale serve; use ss -tlnH 'src 127.0.0.1 sport = :<port>')"
         rc=1
@@ -122,6 +127,7 @@ check:
     bash scripts/test-dx-helpers.sh || rc=1
     bash scripts/test-gpu-unlock-status.sh || rc=1
     bash scripts/test-quadlet-ports.sh || rc=1
+    bash scripts/test-check-image-layer.sh || rc=1
     python3 -c '
     import glob, os, re, sys
     from collections import defaultdict
