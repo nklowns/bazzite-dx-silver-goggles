@@ -11,11 +11,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # Zagitta/gpu-unlock upstream main (includes GA106M 0x2520, 0x2560 via merged PR #160).
-  GPU_UNLOCK_REPO: Zagitta/gpu-unlock
-  GPU_UNLOCK_REF: 990a14e9b7dc8eaad8e6925133aa0e8382efe6cf
-
 jobs:
   resolve:
     name: Resolve pinned base image
@@ -51,16 +46,19 @@ jobs:
         env:
           IMAGE: ${{ needs.resolve.outputs.image }}
           KMOD_SIGNING_KEY: ${{ secrets.KMOD_SIGNING_KEY }}
-          GPU_UNLOCK_REPO: ${{ env.GPU_UNLOCK_REPO }}
-          GPU_UNLOCK_REF: ${{ env.GPU_UNLOCK_REF }}
         run: |
           set -euo pipefail
+          # One source of truth. `just check` fails if a workflow hardcodes the ref.
+          set -a
+          source .github/gpu-unlock.env
+          set +a
           mkdir -p out
           podman run --rm \
             -v "$PWD:/work:z" \
             -e KMOD_SIGNING_KEY \
             -e GPU_UNLOCK_REPO \
             -e GPU_UNLOCK_REF \
+            -e GPU_UNLOCK_DEVICES \
             "$IMAGE" /bin/bash -c '
               set -euo pipefail
               KVER=$(rpm -q kernel-core --qf "%{VERSION}-%{RELEASE}.%{ARCH}\n" | sort -V | tail -1)
@@ -68,7 +66,7 @@ jobs:
               git init -q /tmp/gpu-unlock
               git -C /tmp/gpu-unlock fetch -q --depth 1 "https://github.com/$GPU_UNLOCK_REPO" "$GPU_UNLOCK_REF"
               git -C /tmp/gpu-unlock checkout -q FETCH_HEAD
-              test "$(git -C /tmp/gpu-unlock rev-parse HEAD)" = "$GPU_UNLOCK_REF"
+              bash /work/scripts/verify-gpu-unlock-source.sh /tmp/gpu-unlock
               make -C /tmp/gpu-unlock/kernel/gpu_unlock KDIR="/lib/modules/$KVER/build"
               bash /work/scripts/sign-kmod.sh /tmp/gpu-unlock/kernel/gpu_unlock/gpu_unlock.ko \
                 /work/files/system/etc/pki/silver-goggles/kmod.der "$KVER"

@@ -57,13 +57,28 @@ jobs:
     uses: ./.github/workflows/kmod-sign.yml
     secrets: inherit
 
+  # Compile-only gate for pull requests. Signing is main-only (the key never
+  # reaches PR code), so without this job a base-image bump would merge without
+  # ever compiling gpu_unlock against the new kernel.
+  kmod-compile:
+    name: Compile gpu-unlock (PR)
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/kmod-compile-test.yml
+    permissions:
+      contents: read
+
   # Build, verify and push the versioned tags. No secret is used here, so it
   # can run for pull requests as well.
   publish:
     name: Build, verify and push
-    needs: [check, kmod]
-    # Fail-soft: a failed/skipped kmod job yields an image without the unlock.
-    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    needs: [check, kmod, kmod-compile]
+    # Fail-soft on signing (a skipped/failed kmod yields an image without the
+    # unlock, and verify-image still has to pass), but a failed compile check
+    # on a PR stops the build: there is nothing to verify if the module cannot
+    # even build against this kernel.
+    if: >-
+      ${{ !cancelled() && needs.check.result == 'success' &&
+          (needs.kmod-compile.result == 'success' || needs.kmod-compile.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

@@ -43,6 +43,28 @@ check:
       rc=1
     fi
 
+    # gpu-unlock pin has one owner: .github/gpu-unlock.env. Both kmod workflows
+    # used to carry the same 40-hex ref with a "keep in sync" comment, which is
+    # the exact shape of a silent drift.
+    echo "Checking gpu-unlock pin source..."
+    if [[ ! -r .github/gpu-unlock.env ]]; then
+      echo "❌ .github/gpu-unlock.env missing"
+      rc=1
+    else
+      if [[ "$(grep -cE '^GPU_UNLOCK_REF=[a-f0-9]{40}$' .github/gpu-unlock.env || true)" -ne 1 ]]; then
+        echo "❌ .github/gpu-unlock.env must have exactly one 'GPU_UNLOCK_REF=<40 hex>' line"
+        rc=1
+      fi
+      if ! grep -qE '^GPU_UNLOCK_DEVICES="0x[0-9a-f]{4}( 0x[0-9a-f]{4})*"$' .github/gpu-unlock.env; then
+        echo "❌ GPU_UNLOCK_DEVICES must be a quoted list of 0x.... IDs"
+        rc=1
+      fi
+      if grep -rnE 'GPU_UNLOCK_REF:[[:space:]]*[a-f0-9]{40}' .github/workflows/ 2>/dev/null; then
+        echo "❌ a workflow hardcodes GPU_UNLOCK_REF; source .github/gpu-unlock.env instead"
+        rc=1
+      fi
+    fi
+
     echo "Linting GitHub Actions workflows..."
     if command -v actionlint >/dev/null 2>&1; then
       actionlint || rc=1
@@ -97,6 +119,7 @@ check:
     fi
     bash scripts/test-dx-svc.sh || rc=1
     bash scripts/test-dx-helpers.sh || rc=1
+    bash scripts/test-gpu-unlock-status.sh || rc=1
     python3 -c '
     import glob, os, re, sys
     from collections import defaultdict

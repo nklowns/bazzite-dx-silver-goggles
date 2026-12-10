@@ -1,25 +1,34 @@
 ---
 name: gpu_unlock compile check
-# Answers one question without touching the pin or the host: does gpu_unlock
-# compile against the kernel of a candidate base image? No signing, no secrets.
+# Answers one question without touching the pin or the host: does the pinned
+# gpu_unlock commit compile against the kernel of a base image? No signing, no
+# secrets, so it is safe on pull requests.
+#
+# Called by build.yml on every PR (the base pin can move through either
+# image-versions.yaml or the Containerfile build-arg, so a path filter would
+# recreate the blind spot) and runnable by hand with a candidate image. An empty
+# input resolves image-versions.yaml.
 on:
   workflow_dispatch:
     inputs:
       image:
-        description: "Candidate base image reference (tag@sha256:...)"
-        required: true
+        description: "Candidate base image (tag@sha256:...). Empty resolves image-versions.yaml"
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      image:
+        description: "Candidate base image. Empty resolves image-versions.yaml"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
-env:
-  # Keep in sync with kmod-sign.yml; both must build the same upstream commit.
-  GPU_UNLOCK_REPO: Zagitta/gpu-unlock
-  GPU_UNLOCK_REF: 990a14e9b7dc8eaad8e6925133aa0e8382efe6cf
-
 jobs:
   compile:
-    name: Compile against candidate kernel
+    name: Compile against the base kernel
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -29,13 +38,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Compile in the candidate image
+      - name: Resolve image
+        id: img
         env:
-          IMAGE: ${{ inputs.image }}
+          INPUT_IMAGE: ${{ inputs.image }}
         run: |
           set -euo pipefail
+          img="${INPUT_IMAGE:-}"
+          if [[ -z "$img" ]]; then
+            img=$(yq -e -r '.images[] | select(.name == "bazzite-nvidia") | .image + "@" + .digest' image-versions.yaml)
+          fi
+          [[ "$img" == *@sha256:* ]] || { echo "bad image: $img" >&2; exit 1; }
+          echo "image=$img" >>"$GITHUB_OUTPUT"
+
+      - name: Compile in the candidate image
+        env:
+          IMAGE: ${{ steps.img.outputs.image }}
+        run: |
+          set -euo pipefail
+          # One source of truth. `just check` fails if a workflow hardcodes the ref.
+          set -a
+          source .github/gpu-unlock.env
+          set +a
           podman run --rm -v "$PWD:/work:z" \
-            -e GPU_UNLOCK_REPO -e GPU_UNLOCK_REF \
+            -e GPU_UNLOCK_REPO -e GPU_UNLOCK_REF -e GPU_UNLOCK_DEVICES \
             "$IMAGE" /bin/bash -c '
               set -euo pipefail
               KVER=$(rpm -q kernel-core --qf "%{VERSION}-%{RELEASE}.%{ARCH}\n" | sort -V | tail -1)
@@ -47,6 +73,7 @@ jobs:
               git init -q /tmp/gpu-unlock
               git -C /tmp/gpu-unlock fetch -q --depth 1 "https://github.com/$GPU_UNLOCK_REPO" "$GPU_UNLOCK_REF"
               git -C /tmp/gpu-unlock checkout -q FETCH_HEAD
+              bash /work/scripts/verify-gpu-unlock-source.sh /tmp/gpu-unlock
               make -C /tmp/gpu-unlock/kernel/gpu_unlock KDIR="/lib/modules/$KVER/build"
               echo "vermagic: $(modinfo -F vermagic /tmp/gpu-unlock/kernel/gpu_unlock/gpu_unlock.ko)"
               sha256sum /tmp/gpu-unlock/kernel/gpu_unlock/gpu_unlock.ko

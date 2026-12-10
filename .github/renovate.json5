@@ -36,8 +36,29 @@
       datasourceTemplate: 'docker',
       versioningTemplate: 'docker',
     },
+    {
+      customType: 'regex',
+      description: 'Propose gpu-unlock pin bumps as PRs (never automerged): the device-ID guard and the compile check decide',
+      managerFilePatterns: [
+        '/^\\.github\\/gpu-unlock\\.env$/',
+      ],
+      matchStrings: [
+        'GPU_UNLOCK_REF=(?<currentDigest>[a-f0-9]{40})',
+      ],
+      currentValueTemplate: 'main',
+      depNameTemplate: 'Zagitta/gpu-unlock',
+      packageNameTemplate: 'https://github.com/Zagitta/gpu-unlock',
+      datasourceTemplate: 'git-refs',
+    },
   ],
   packageRules: [
+    {
+      description: 'Never automerge the gpu-unlock pin: upstream 2.0 dropped this GPU (Zagitta/gpu-unlock#212)',
+      matchPackageNames: [
+        'Zagitta/gpu-unlock',
+      ],
+      automerge: false,
+    },
     {
       description: 'Automatically automerge pin and pinDigest updates for all dependencies to maintain stability',
       matchUpdateTypes: [

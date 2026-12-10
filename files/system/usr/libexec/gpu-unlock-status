@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Report the state of the optional gpu_unlock (FP16/BF16 tensor-core rate).
+#
+# Exit codes:
+#   0  not configured (opt-in) or configured and active on this boot
+#   1  configured but not active for the running kernel/boot
+#   2  usage error
+#
+# Why every probe is guarded: `mokutil --test-key` exits 1 when the key IS
+# enrolled (undefined by its man page), `grep -c` exits 1 with no match, and
+# `ls` exits 2 when the path is missing. Under `set -euo pipefail` an unguarded
+# pipeline kills the script mid-report, which is exactly how the previous inline
+# recipe died right after the key line and never printed module, firmware,
+# initramfs or journal state.
+#
+# The GPU_UNLOCK_* overrides exist so scripts/test-gpu-unlock-status.sh can run
+# hermetically with mocked commands instead of the real host.
+set -euo pipefail
+
+mode=normal
+case "${1:-}" in
+"") ;;
+--check) mode=check ;;
+*)
+	echo "usage: gpu-unlock-status [--check]" >&2
+	exit 2
+	;;
+esac
+
+CMDLINE=${GPU_UNLOCK_CMDLINE:-/proc/cmdline}
+MODULES_DIR=${GPU_UNLOCK_MODULES_DIR:-/usr/lib/modules}
+FW_ROOT=${GPU_UNLOCK_FW_ROOT:-/etc/gpu-unlock/fw}
+KEY=${GPU_UNLOCK_KEY:-/etc/pki/silver-goggles/kmod.der}
+MANIFEST=${GPU_UNLOCK_MANIFEST:-/usr/share/silver-goggles/gpu-unlock-fw.sha256}
+KVER=${GPU_UNLOCK_KVER:-$(uname -r)}
+
+say() { [[ "$mode" == check ]] || printf '%s\n' "$*"; }
+
+karg=$(grep -o 'gpu_unlock\.targets=[^ ]*' "$CMDLINE" 2>/dev/null || true)
+fw_path_karg=$(grep -o 'firmware_class\.path=[^ ]*' "$CMDLINE" 2>/dev/null || true)
+module=$(lsmod 2>/dev/null | awk '$1 == "gpu_unlock" { print $1 " (" $2 " bytes)"; exit }' || true)
+kmod="${MODULES_DIR}/${KVER}/extra/gpu_unlock.ko"
+key_out=$(mokutil --test-key "$KEY" 2>&1 || true)
+shopt -s nullglob
+fw_dirs=("${FW_ROOT}"/gpu-unlock/*/)
+shopt -u nullglob
+fw_dir="${fw_dirs[0]:-}"
+fw_have=0
+[[ -n "$fw_dir" ]] && fw_have=$(find "$fw_dir" -mindepth 1 -maxdepth 1 -type f 2>/dev/null | wc -l || true)
+fw_want=0
+[[ -r "$MANIFEST" ]] && fw_want=$(grep -c '[^[:space:]]' "$MANIFEST" 2>/dev/null || true)
+tracked=$(rpm-ostree status 2>/dev/null | grep -m1 'InitramfsEtc' | sed 's/^ *//' || true)
+unlocked=$(journalctl -k -b --no-pager 2>/dev/null | grep -c 'gpu_unlock: unlocked' || true)
+unlocked=${unlocked:-0}
+
+if [[ -z "$karg" ]]; then
+	if [[ "$mode" == check ]]; then
+		echo "gpu-unlock: not configured (opt-in)"
+	else
+		say "gpu-unlock: not configured on this host."
+		say "  Opt-in with: ujust gpu-unlock setup"
+	fi
+	exit 0
+fi
+
+fail=0
+status=()
+
+if [[ -n "$module" ]]; then
+	status+=("module:      loaded, $module")
+else
+	status+=("module:      NOT loaded")
+	fail=1
+fi
+
+if [[ -f "$kmod" ]]; then
+	signer=$(modinfo -F signer "$kmod" 2>/dev/null || true)
+	status+=("image kmod:  ${kmod} (signer: ${signer:-unknown})")
+else
+	status+=("image kmod:  MISSING for ${KVER}")
+	fail=1
+fi
+
+if grep -q 'is already enrolled' <<<"$key_out"; then
+	status+=("key:         enrolled")
+else
+	status+=("key:         NOT enrolled (ujust enroll-silver-goggles-key)")
+	fail=1
+fi
+
+if [[ -n "$fw_dir" ]] && ((fw_have > 0)); then
+	status+=("firmware:    ${fw_have}/${fw_want:-?} files in ${fw_dir}")
+	((fw_want > 0 && fw_have < fw_want)) && {
+		status+=("firmware:    INCOMPLETE (manifest lists ${fw_want})")
+		fail=1
+	}
+else
+	status+=("firmware:    MISSING under ${FW_ROOT}")
+	fail=1
+fi
+
+if [[ -n "$tracked" ]]; then
+	status+=("initramfs:   ${tracked}")
+else
+	status+=("initramfs:   NOT tracked (rpm-ostree initramfs-etc)")
+	fail=1
+fi
+
+if ((unlocked > 0)); then
+	status+=("this boot:   unlocked (${unlocked} log line(s))")
+else
+	status+=("this boot:   NO 'gpu_unlock: unlocked' line")
+	fail=1
+fi
+
+status+=("karg:        ${karg}")
+status+=("karg:        ${fw_path_karg:-firmware_class.path=NOT set}")
+
+if [[ "$mode" == check ]]; then
+	if ((fail)); then
+		printf '%s\n' "${status[@]}" | grep -E 'NOT |MISSING|INCOMPLETE|NO ' || true
+		echo "gpu-unlock: configured but NOT active (run: ujust gpu-unlock status)"
+		exit 1
+	fi
+	echo "gpu-unlock: active"
+	exit 0
+fi
+
+printf '%s\n' "${status[@]}"
+if ((fail)); then
+	echo "VERDICT: FAIL - configured, but the unlock is not active on this boot."
+	exit 1
+fi
+echo "VERDICT: OK - unlock active on this boot."
+exit 0

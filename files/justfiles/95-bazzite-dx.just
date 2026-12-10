@@ -51,6 +51,24 @@ dx ACTION="" *ARGS:
         done
         echo -e "\n4. Experience Layer:"
         command -v bbrew >/dev/null && echo "  [ OK ] bbrew" || echo "  [WARN] bbrew absent"
+        echo -e "\n5. GPU Unlock (opt-in):"
+        # Same probe the ujust recipe uses; --check prints state and failures only.
+        gu=/usr/libexec/gpu-unlock-status
+        [[ -x "$gu" ]] || gu="{{ justfile_directory() }}/../system/usr/libexec/gpu-unlock-status"
+        if gu_out="$("$gu" --check 2>&1)"; then
+            printf '  [ OK ] %s\n' "$gu_out"
+        else
+            printf '%s\n' "$gu_out" | sed 's/^/  /'
+            echo "  → detalhe: ujust gpu-unlock status"
+            echo "  → overlay ausente após um deploy bootc? bootc grava origin novo e não herda [rpmostree] initramfs-etc"
+        fi
+        echo -e "\n6. Boot Media:"
+        boot_pct="$(df --output=pcent /boot 2>/dev/null | tail -1 | tr -dc '0-9' || true)"
+        if [[ -n "$boot_pct" && "$boot_pct" -ge 80 ]]; then
+            echo "  [WARN] /boot em ${boot_pct}% (o overlay do gpu-unlock pesa ~81M por deployment)"
+        else
+            echo "  [ OK ] /boot em ${boot_pct:-?}%"
+        fi
         ;;
     kargs)
         readonly toml=/usr/lib/bootc/kargs.d/10-silver-goggles.toml

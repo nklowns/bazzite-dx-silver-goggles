@@ -611,13 +611,13 @@ gpu-unlock ACTION="" *ARGS:
     set -- {{ ARGS }}
     case "$OPT" in
     status)
-        echo "--- karg ---"; grep -o 'gpu_unlock[^ ]*' /proc/cmdline || echo "  not set"
-        echo "--- module ---"; lsmod | grep -E '^gpu_unlock' || echo "  not loaded"
-        echo "--- key ---"; mokutil --test-key /etc/pki/silver-goggles/kmod.der 2>&1 | tail -1
-        echo "--- image kmod ---"; ls "/usr/lib/modules/$(uname -r)/extra/gpu_unlock.ko" 2>&1 | tail -1
-        echo "--- firmware ---"; ls /etc/gpu-unlock/fw/gpu-unlock/610.43.03 2>/dev/null | wc -l | sed 's/$/ of 5 files/'
-        echo "--- initramfs-etc ---"; rpm-ostree status | grep -m1 InitramfsEtc || echo "  not tracked"
-        echo "--- kernel log ---"; journalctl -k -b --no-pager | grep -i gpu_unlock | tail -20 || echo "  no entries"
+        # All probes live in /usr/libexec/gpu-unlock-status: the inline version was
+        # shellcheck-invisible (just lint only reads files) and died on the happy path,
+        # because `mokutil --test-key` exits 1 when the key IS enrolled and `pipefail`
+        # propagated that through `| tail -1`.
+        status_bin=/usr/libexec/gpu-unlock-status
+        [[ -x "$status_bin" ]] || status_bin="{{ justfile_directory() }}/../system/usr/libexec/gpu-unlock-status"
+        exec "$status_bin"
         ;;
     setup)
         fw_dir="${1:-$HOME/.cache/gpu-unlock/assets}"
