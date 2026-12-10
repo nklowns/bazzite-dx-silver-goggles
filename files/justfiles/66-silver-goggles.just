@@ -227,11 +227,16 @@ webcam ACTION="" *ARGS:
         echo "🛑 Webcam e Mic remoto desativados."
         ;;
     boot-on)
-        systemctl --user enable mediamtx.service webcam-receiver.service
+        # mediamtx is a generated Quadlet: `systemctl enable` refuses it, so the
+        # autostart goes through the dx-svc drop-in. webcam-receiver is a plain
+        # user unit and enables normally.
+        /usr/libexec/dx-svc boot on mediamtx
+        systemctl --user enable webcam-receiver.service
         echo "⚡ Webcam remota habilitada no boot."
         ;;
     boot-off)
-        systemctl --user disable webcam-receiver.service mediamtx.service || true
+        systemctl --user disable webcam-receiver.service || true
+        /usr/libexec/dx-svc boot off mediamtx
         echo "🔌 Webcam remota removida do boot."
         ;;
     setup)
