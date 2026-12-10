@@ -163,16 +163,21 @@ explanation; within the precision of the measurement, the pin is what is left. R
 measured delta, not a verdict on the release: transcription and speaker identity are unchanged, and
 this pin is the reference the next bump is measured against.
 
-The protocol that produced these numbers is not re-documented here. The studio that runs the bench
-keeps the gate document for the pin under test in its own repository —
-`docs/operations/VOICESTUDIO-060-GATE.md` in `autonomous-media-studio` — carrying the exact command
-and prerequisites, the per-case tables, the two client defects it found on the way, and the
-checklist for the next bump. A second copy of a checklist diverges from the first without
-announcing it. This document's job is the other direction: what a pin has to keep true on this
-image, which is why the numbers above are stated as a contract rather than as a bench log.
+The protocol that produced these numbers is not re-documented here. The bench and its gate
+document live with the deployment that runs them, carrying the exact command and prerequisites, the
+per-case tables, the client defects found on the way, and the checklist for the next bump. A second
+copy of a checklist diverges from the first without announcing it. This document's job is the other
+direction: what a pin has to keep true on this image, which is why the numbers above are stated as
+a contract rather than as a bench log.
 
 A **headroom guard that demands free VRAM before every TTS call refuses work while the engine is
 already resident.** On a 6 GiB card two long generations back to back leave ~2.9 GiB free; a client
 holding a ~3 GiB floor aborts the second and reports a loaded LLM that is not there. `/model/loaded`
 is the probe — a warm engine has no headroom to restore, so the check must treat "already resident"
 as satisfied instead of testing the free pool unconditionally.
+
+## Provenance
+
+The baseline above was measured on this pin by the deployment-side studio that runs the bench; the
+gate document with the exact protocol and the per-case tables stays there, in that project's
+repository. Only the contract lives here.
