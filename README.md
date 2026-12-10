@@ -124,7 +124,6 @@ These overrides are synced as atomic symlinks via `tmpfiles.d` using the `L+` pa
 | Unit | Container | Host port | Purpose |
 | :--- | :--- | :--- | :--- |
 | `nomad-admin.service` | `nomad_admin` | `61380` | Command Center (dashboard + API) |
-| `nomad-dozzle.service` | `nomad_dozzle` | `61381` | Container log viewer |
 | `nomad-mysql.service` | `nomad_mysql` | — | Application database |
 | `nomad-redis.service` | `nomad_redis` | — | Job queue |
 | `nomad-llama.service` | `nomad_llama_gpu` | `61383` | Optional: llama-swap + llama.cpp CUDA, OpenAI-compatible with structured `tool_calls` (see *nomad-llama* below) |
@@ -228,7 +227,7 @@ Use **`ujust nomad-shell`**, which drops you into `podman unshare bash`. Inside 
 
 ## Container socket access — an explicit security decision
 
-`nomad_admin` and `nomad_dozzle` mount the podman socket and run with **SELinux confinement disabled** (`SecurityLabelDisable=true`). Without it the bind is denied outright and the Command Center is an empty dashboard — orchestrating Supply Depot apps *is* what it does.
+`nomad_admin` mounts the podman socket and runs with **SELinux confinement disabled** (`SecurityLabelDisable=true`). Without it the bind is denied outright and the Command Center is an empty dashboard — orchestrating Supply Depot apps *is* what it does.
 
 This is acceptable here specifically because the stack is **rootless**. The socket is the user's own `podman`, so a container that reaches it gains what the user already has rather than root on the machine. Under rootful Docker the same configuration would be handing out host root, and this layer would not ship it. That difference is the main reason the engine choice went to podman despite upstream testing only Docker.
 

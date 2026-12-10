@@ -66,7 +66,6 @@ This is a developer workstation — arbitrary projects spin up arbitrary dev ser
 | :--- | :--- | :--- |
 | code-server | `61337` | `https://<tailscale-fqdn>:61337` (`ujust code-up`) |
 | NOMAD Command Center | `61380` | `https://<tailscale-fqdn>:61380` (`ujust nomad remote on` / `ujust nomad up`) |
-| NOMAD dozzle (log viewer) | `61381` | not exposed over tailnet by default |
 | nomad-llama (llama-swap + llama.cpp CUDA) | `61383` | never — no authentication. The Command Center and Vane reach it over the container network (`http://llama:8080`), not this port (`ujust llama up`) |
 | AI Studio Visual (ComfyUI) | `61384` | `https://<tailscale-fqdn>:61384` (`ujust visual up` / `ujust visual remote on`) — ComfyUI, CyberRealistic V9, SD 1.5, LTX-Video & LivePortrait Neural Facial Animation |
 | Vane (Perplexica AI Search) | `61385` | `https://<tailscale-fqdn>:61385` (`ujust mesh up vane` / `ujust mesh remote on vane`) — AI-powered answering engine with local LLM & SearXNG integration |
@@ -96,7 +95,7 @@ Bazzite serves two conflicting jobs on the same hardware — play and develop �
 
 PCP's archival trio (`pmlogger`, `pmie`, `pmproxy`) is explicitly **disabled** by the build. On the G15 it held ~40 MB resident and wrote 2.9 GB under `/var/log/pcp`, logging the local host plus LAN and tailnet peers discovered by `pcp-zeroconf`. Live metrics need `pmcd` only — Cockpit's PCP channel connects to it directly. Start `pmlogger` by hand for an archive session if you ever want one.
 
-Everything else — **NOMAD (Command Center, mysql, redis, dozzle, nomad-llama, and any Supply Depot app), code-server, VS Code Remote Tunnels, casting receivers (uxplay/FCast/scrcpy)** — is opt-in: those units ship inert and only a `ujust ...-up`/`...-setup` call starts them. **Do not add them to `build_files/20-services.sh`** — that would turn an on-demand feature into permanent background load (mysql/redis daemons, a container socket held open, VRAM pressure from nomad-llama) fighting the same RTX 3060 a game session needs. If a future service seems to want boot-enablement, that's a signal to re-check this policy with the user first, not a default to reach for.
+Everything else — **NOMAD (Command Center, mysql, redis, nomad-llama, and any Supply Depot app), code-server, VS Code Remote Tunnels, casting receivers (uxplay/FCast/scrcpy)** — is opt-in: those units ship inert and only a `ujust ...-up`/`...-setup` call starts them. **Do not add them to `build_files/20-services.sh`** — that would turn an on-demand feature into permanent background load (mysql/redis daemons, a container socket held open, VRAM pressure from nomad-llama) fighting the same RTX 3060 a game session needs. If a future service seems to want boot-enablement, that's a signal to re-check this policy with the user first, not a default to reach for.
 
 ### Lingering & User Service Policy
 
