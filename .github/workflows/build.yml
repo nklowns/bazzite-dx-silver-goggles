@@ -202,6 +202,24 @@ jobs:
           echo "digest=$(cat "/tmp/digest.${tags[0]}")" >>"$GITHUB_OUTPUT"
           echo "Pushed ${#tags[@]} versioned tags"
 
+  # Temporary: the sign job has been skipped since the kmod-compile gate was
+  # added, with publish=success and ref=main. This prints the values the sign
+  # job's `if` sees, so the mismatch is measured instead of guessed. Remove it
+  # once the condition is fixed.
+  debug-sign:
+    name: Debug sign condition
+    needs: publish
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print context
+        run: |
+          echo "ref=${{ github.ref }}"
+          echo "ref_name=${{ github.ref_name }}"
+          echo "event=${{ github.event_name }}"
+          echo "publish_result=${{ needs.publish.result }}"
+          echo "publish_digest=${{ needs.publish.outputs.digest }}"
+
   # Signing and the moving pointers live in their own job behind the protected
   # `publish` environment, whose deployment branch policy only allows main.
   # A pull request that edits this workflow cannot reach the key.
