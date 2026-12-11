@@ -34,6 +34,12 @@ games. As saídas são bit-idênticas; só a velocidade de matmul FP16/BF16/TF32
 `ujust gpu-unlock bench` (cuBLAS `GemmEx`, N=8192, FP32 accumulate, melhor de 5),
 `platform_profile=balanced`, AC:
 
+O bench exige VRAM livre: com um modelo carregado no `nomad-llama` (~5 GiB dos
+6 GiB), os buffers FP32 de N=8192 não cabem e os casos finais falham. Pare
+`ujust llama down` (e `ujust visual down`, se ativo) antes. N=4096 cabe, mas a
+razão fica instável — 6,7 medido nesta máquina contra ~5,0 em 8192 —, então não
+substitui a medição.
+
 | caso | run 1 | run 2 | run 3 | travado (issue #86) | destravado (#86) |
 |---|---|---|---|---|---|
 | FP16 / FP32 acc | 42.80 | 49.45 | 48.27 | 26.22 | 41.01 |

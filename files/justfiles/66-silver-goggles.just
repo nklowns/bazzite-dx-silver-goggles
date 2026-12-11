@@ -657,6 +657,11 @@ gpu-unlock ACTION="" *ARGS:
         trap 'rm -rf "$work"' EXIT
         install -m 644 "$cu" "$work/bench.cu"
         podman image exists "$image" || echo "Pulling ${image} (~3 GB, once)..."
+        free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1)
+        if [[ -n "$free" && "$free" -lt 2048 ]]; then
+            echo "⚠️  ${free} MiB de VRAM livre: N=${n} precisa de ~2 GiB (buffers FP32)." >&2
+            echo "   Pare os serviços de GPU antes: ujust llama down; ujust visual down" >&2
+        fi
         podman run --rm --device nvidia.com/gpu=all -v "$work:/w:z" -w /w "$image" \
             bash -c 'nvcc -O2 -arch=native -o bench bench.cu -lcublas >/dev/null && exec ./bench "$1"' _ "$n" \
             || { echo "Bench failed: it needs CDI (nvidia-container-toolkit) and a working driver." >&2; exit 1; }

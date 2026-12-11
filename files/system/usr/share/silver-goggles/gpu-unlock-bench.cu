@@ -32,8 +32,8 @@
 		}                                                  \
 	} while (0)
 
-static double bench(cublasHandle_t h, int n, cudaDataType_t type,
-		    cublasComputeType_t comp, int runs)
+static int bench(cublasHandle_t h, int n, cudaDataType_t type,
+		 cublasComputeType_t comp, int runs, double *tflops)
 {
 	size_t elem = (type == CUDA_R_32F) ? 4 : 2;
 	void *A = nullptr, *B = nullptr, *C = nullptr;
@@ -63,7 +63,7 @@ static double bench(cublasHandle_t h, int n, cudaDataType_t type,
 	cublasStatus_t st = gemm();
 	if (st != CUBLAS_STATUS_SUCCESS) {
 		fprintf(stderr, "cublas: %d\n", (int)st);
-		return 0;
+		return 1;
 	}
 	CK(cudaDeviceSynchronize());
 
@@ -89,7 +89,8 @@ static double bench(cublasHandle_t h, int n, cudaDataType_t type,
 	cudaFree(A);
 	cudaFree(B);
 	cudaFree(C);
-	return best;
+	*tflops = best;
+	return 0;
 }
 
 int main(int argc, char **argv)
@@ -118,7 +119,16 @@ int main(int argc, char **argv)
 
 	double out[4];
 	for (int i = 0; i < 4; i++) {
-		out[i] = bench(h, n, cases[i].type, cases[i].comp, 5);
+		double value = 0;
+		if (bench(h, n, cases[i].type, cases[i].comp, 5, &value) != 0) {
+			fprintf(stderr,
+				"bench: '%s' failed at N=%d (status above); free VRAM "
+				"or an unsupported GEMM shape stops it\n",
+				cases[i].name, n);
+			cublasDestroy(h);
+			return 1;
+		}
+		out[i] = value;
 		printf("%-34s %7.2f TFLOPS\n", cases[i].name, out[i]);
 	}
 	printf("BF16/FP32 ratio: %.2f  (GA106M: ~3.2 locked, ~5.0 unlocked)\n",
