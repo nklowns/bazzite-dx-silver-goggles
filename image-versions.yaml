@@ -8,7 +8,7 @@
 # disagree. Renovate tracks those files directly via a customManager.
 # The internal key stays `bazzite-nvidia` on purpose: maint.just, both workflows and
 # Renovate select the pin by this name. The image it resolves to is the open-kernel
-# flavour (kernel 7.2.x, driver 615), not the proprietary LTS one.
+# flavour (kernel 7.3.x, driver 620), not the proprietary LTS one.
 images:
   - name: bazzite-nvidia
     image: ghcr.io/ublue-os/bazzite-nvidia-open

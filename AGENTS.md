@@ -133,7 +133,7 @@ no schema: adding a package is one line, adding a file is one file.
 
 ### Layers
 
-1. **CORE** — Fedora/uBlue base (`bazzite-nvidia-open` upstream, kernel 7.2.x / driver 615).
+1. **CORE** — Fedora/uBlue base (`bazzite-nvidia-open` upstream, kernel 7.3.x / driver 620).
 2. **HARDWARE** — Dell G15 kargs, thermals, GPU unlock, guard rails.
 3. **DX** — engines (containers, virt, remote, observability) and Cockpit.
 4. **CAPABILITIES** — NOMAD, Agent Mesh, AI Studio, casting: Quadlets and ujust,
