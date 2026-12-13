@@ -94,7 +94,7 @@ mesh ACTION="" *ARGS:
         test_engine() {
             local name="$1" query="${2:-linux kernel}" start_ts end_ts elapsed resp count unresp
             start_ts="$(date +%s%3N)"
-            resp="$(curl -s -m 12 -G "$SEARXNG_URL/search" --data-urlencode "q=${query}" -d "format=json" -d "engines=${name}" 2>/dev/null || echo "{}")"
+            resp="$(curl -s -m 12 -G "$SEARXNG_URL/search" --data-urlencode "q=${query}" -d "format=json" --data-urlencode "engines=${name}" 2>/dev/null || echo "{}")"
             end_ts="$(date +%s%3N)"
             elapsed=$((end_ts - start_ts))
             count="$(jq -r '((.results // []) | length) + ((.infoboxes // []) | length)' <<<"$resp" 2>/dev/null || echo "0")"
@@ -147,7 +147,7 @@ mesh ACTION="" *ARGS:
         probe_sx() {
             local eng="$1" q="$2" t0 t1 ms resp cnt unresp
             t0="$(date +%s%3N)"
-            resp="$(curl -s -m 14 -G "$SEARXNG_URL/search" --data-urlencode "q=${q}" -d "format=json" -d "engines=${eng}" 2>/dev/null || echo "{}")"
+            resp="$(curl -s -m 14 -G "$SEARXNG_URL/search" --data-urlencode "q=${q}" -d "format=json" --data-urlencode "engines=${eng}" 2>/dev/null || echo "{}")"
             t1="$(date +%s%3N)"
             ms=$((t1 - t0))
             cnt="$(jq -r '((.results // []) | length) + ((.infoboxes // []) | length)' <<<"$resp" 2>/dev/null || echo "0")"
@@ -168,7 +168,6 @@ mesh ACTION="" *ARGS:
             printf "%-18s | %-22s | %-22s\n" "$label" "$r_dir" "$r_sh"
         }
         compare_pair "duckduckgo" "duckduckgo" "duckduckgo warp" "linux kernel"
-        compare_pair "duckduckgo (trawl)" "duckduckgo" "duckduckgo trawl" "linux kernel"
         compare_pair "google cse" "google cse" "google cse warp" "linux kernel"
         compare_pair "naver" "naver" "naver warp" "로컬 LLM"
         compare_pair "v2ex" "v2ex" "v2ex warp" "LLM"

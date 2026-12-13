@@ -524,27 +524,12 @@ engines:
     disabled: false
     timeout: 8.0
 
-  # Trawl shadows (wreq + escalação Tier 2/3 para WAF/Turnstile; 0ms em buscas normais)
+  # Trawl shadow (wreq + escalação Tier 2/3 para WAF/Turnstile; 0ms em buscas normais;
+  # duckduckgo/archlinux omitidos após A/B ao vivo: Trawl MITM aciona CAPTCHA/parsing error neles)
   - name: stackoverflow trawl
     engine: stackexchange
     api_site: stackoverflow
     shortcut: tso
-    categories: [shadow]
-    network: trawl
-    disabled: false
-    timeout: 15.0
-
-  - name: arch linux wiki trawl
-    engine: archlinux
-    shortcut: talw
-    categories: [shadow]
-    network: trawl
-    disabled: false
-    timeout: 15.0
-
-  - name: duckduckgo trawl
-    engine: duckduckgo
-    shortcut: tddg
     categories: [shadow]
     network: trawl
     disabled: false
