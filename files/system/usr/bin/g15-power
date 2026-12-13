@@ -50,11 +50,11 @@ tuned_get() { timeout 2 "$TUNED_ADM" active 2>/dev/null | sed 's/^Current active
 # user runtime dir, so a line can count restores inside its own window without
 # parsing the journal. Best-effort; never let it break the guard.
 record_restore() {
-	local profile="$1" ppd="$2" pp0="$3"
+	local profile="$1" ppd="$2" pp0="$3" ok="$4"
 	mkdir -p "$STATE_DIR" 2>/dev/null || true
-	printf '{"ts":"%s","epoch":%s,"profile":"%s","pp0":"%s","ppd":"%s"}\n' \
+	printf '{"ts":"%s","epoch":%s,"profile":"%s","pp0":"%s","ppd":"%s","ok":%s}\n' \
 		"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" "$(date +%s)" \
-		"$profile" "$pp0" "$ppd" >>"$STATE_DIR/restores.jsonl" 2>/dev/null || true
+		"$profile" "$pp0" "$ppd" "$ok" >>"$STATE_DIR/restores.jsonl" 2>/dev/null || true
 }
 
 # Enforced limit in watts, empty when nvidia-smi cannot answer.
@@ -160,9 +160,13 @@ cmd_guard() {
 		ppd_before="$(ppd_get)"
 		if is_capped_profile "$p1" || is_capped_profile "$p0" || [[ "$ppd_before" == "power-saver" ]]; then
 			if ppd_set performance; then
-				record_restore "$p1" "$ppd_before" "$p0"
+				record_restore "$p1" "$ppd_before" "$p0" true
 				echo "restored: profile=${p1:-?}/${p0:-?} ppd=${ppd_before:-?} -> performance"
 			else
+				# Record the failed attempt too: a benchmark must treat it as a
+				# restore event, not as a clean window, even though the PPD call
+				# was rejected or timed out.
+				record_restore "$p1" "$ppd_before" "$p0" false
 				echo "warning: capped profile (${p1:-?}/${p0:-?}, ppd=${ppd_before:-?}) but power profile could not be set" >&2
 			fi
 		fi

@@ -195,9 +195,12 @@ O `check` é o que o harness de benchmark deve chamar antes de cada linha; o
 `hold` mantém a guarda viva durante a janela e registra no journal cada vez que
 alguém tentar derrubar o perfil (perfil de sysfs **antes** do restore, PPD
 observado e os dois provedores). Ele também grava uma linha JSON por restore em
-`${XDG_RUNTIME_DIR}/g15-power/restores.jsonl`
-(`{"ts","epoch","profile","pp0","ppd"}`), para uma linha de benchmark contar
-restores dentro da própria janela sem parsear o journal. Nenhuma unit é
+`${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/g15-power/restores.jsonl`
+(`{"ts","epoch","profile","pp0","ppd","ok"}`), para uma linha de benchmark
+contar restores dentro da própria janela sem parsear o journal. O leitor tem de
+usar o **mesmo** diretório: um runner sem `XDG_RUNTIME_DIR` que caia em `/tmp`
+lê outro arquivo e conta zero. `ok:false` registra um restore que o PPD rejeitou
+ou cujo D-Bus expirou — também é evento de restore, e a janela não é limpa. Nenhuma unit é
 habilitada no boot: `hold` é `systemctl --user start` e `release` é `stop`.
 
 **Latência do modo térmico (medida).** A troca de perfil leva **0,7–1,3 s**

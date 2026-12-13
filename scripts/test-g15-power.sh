@@ -47,6 +47,7 @@ if [[ "$1" == "get-property" ]]; then
 	exit 0
 fi
 if [[ "$1" == "set-property" ]]; then
+	[[ "${MOCK_SET_FAIL:-0}" == 1 ]] && exit 1
 	val="${*: -1}"
 	printf '%s\n' "$val" >"$MOCK_PPD_FILE"
 	case "$val" in
@@ -188,6 +189,18 @@ if grep -q '"pp0":"low-power"' "$tmp/state/restores.jsonl" 2>/dev/null; then
 	pass_test "guard records the restore as JSONL"
 else
 	fail_test "guard records the restore as JSONL"
+fi
+
+# A rejected/timed-out PPD call is still a restore event: the benchmark must
+# not treat the window as clean just because the limit did not move.
+reset_state
+printf 'quiet\n' >"$sysfs1/profile"
+printf '45.00\n' >"$tmp/limit"
+MOCK_SET_FAIL=1 MOCK_MAX_ITER=2 expect "guard records a failed restore" 0 "could not be set" guard
+if grep -q '"ok":false' "$tmp/state/restores.jsonl" 2>/dev/null; then
+	pass_test "failed restore is JSONL"
+else
+	fail_test "failed restore is JSONL"
 fi
 
 reset_state
