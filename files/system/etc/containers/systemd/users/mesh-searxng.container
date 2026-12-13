@@ -40,5 +40,6 @@ HealthRetries=3
 Notify=healthy
 
 [Service]
+ExecStartPre=/usr/libexec/agent-mesh-bootstrap-env
 Restart=on-failure
 TimeoutStartSec=300

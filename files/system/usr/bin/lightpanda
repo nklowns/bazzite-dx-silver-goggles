@@ -5,6 +5,8 @@
 # ==============================================================================
 set -euo pipefail
 
+export LIGHTPANDA_DISABLE_TELEMETRY=true
+
 DX_SVC="/usr/libexec/dx-svc"
 [[ -x "$DX_SVC" ]] || DX_SVC="$(dirname "$0")/../libexec/dx-svc"
 
@@ -19,7 +21,7 @@ serve)
 	if command -v /home/linuxbrew/.linuxbrew/bin/lightpanda >/dev/null 2>&1; then
 		exec /home/linuxbrew/.linuxbrew/bin/lightpanda serve --host 127.0.0.1 --port 9225 "$@"
 	else
-		exec podman run --rm -it -p 127.0.0.1:9225:9225 docker.io/lightpanda/browser:nightly /bin/lightpanda serve --host 0.0.0.0 --port 9225 "$@"
+		exec podman run --rm -it -e LIGHTPANDA_DISABLE_TELEMETRY=true -p 127.0.0.1:9225:9225 docker.io/lightpanda/browser:nightly /bin/lightpanda serve --host 0.0.0.0 --port 9225 "$@"
 	fi
 	;;
 *)
@@ -31,7 +33,7 @@ serve)
 	if command -v /home/linuxbrew/.linuxbrew/bin/lightpanda >/dev/null 2>&1; then
 		exec /home/linuxbrew/.linuxbrew/bin/lightpanda "$@"
 	else
-		exec podman run --rm -i --network host docker.io/lightpanda/browser:nightly /bin/lightpanda "$@"
+		exec podman run --rm -i --network host -e LIGHTPANDA_DISABLE_TELEMETRY=true docker.io/lightpanda/browser:nightly /bin/lightpanda "$@"
 	fi
 	;;
 esac

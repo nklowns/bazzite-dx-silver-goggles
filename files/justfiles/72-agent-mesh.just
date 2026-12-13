@@ -94,7 +94,7 @@ mesh ACTION="" *ARGS:
         test_engine() {
             local name="$1" query="${2:-linux kernel}" start_ts end_ts elapsed resp count unresp
             start_ts="$(date +%s%3N)"
-            resp="$(curl -s -m 12 -G "$SEARXNG_URL/search" --data-urlencode "q=${query}" -d "format=json" -d "engines=${name}" 2>/dev/null || echo "{}")"
+            resp="$(curl -s -m 12 -H "X-Forwarded-For: 127.0.0.1" -G "$SEARXNG_URL/search" --data-urlencode "q=${query}" -d "format=json" -d "engines=${name}" 2>/dev/null || echo "{}")"
             end_ts="$(date +%s%3N)"
             elapsed=$((end_ts - start_ts))
             count="$(jq -r '((.results // []) | length) + ((.infoboxes // []) | length)' <<<"$resp" 2>/dev/null || echo "0")"

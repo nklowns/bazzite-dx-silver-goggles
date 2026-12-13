@@ -13,7 +13,7 @@
 # 5. P2P (:!p2p): mwmbl, yacy (remote public pool https://yacy.searchlab.eu)
 # 6. Onions (:!onions): ahmia via internal Tor proxy (socks5h://tor:9050)
 # 7. I2P (:!i2p): legwork via the internal i2pd router proxy
-# 8. Web Histórica & Arquivos (:!archive): openlibrary, loc, annas archive, z-library
+# 8. Web Histórica & Arquivos (:!archive): openlibrary, annas archive, z-library
 # 9. Local (:!local): recoll Xapian index of the registered workspaces
 # 10. Regional Tech Forums (:!forums): zenn (ja), qiita (ja), v2ex (zh-CN), opennet (ru)
 #
@@ -66,9 +66,6 @@ search:
   # estreitada.
 
 valkey:
-  url: redis://redis:6379/1
-
-redis:
   url: redis://redis:6379/1
 
 outgoing:
@@ -390,12 +387,6 @@ engines:
     network: trawl
     disabled: false
     timeout: 12.0
-
-  - name: loc
-    engine: loc
-    shortcut: locgov
-    categories: [archive]
-    disabled: false
 
   # ==========================================
   # ESFERA 8: DARKNET I2P (:!i2p)

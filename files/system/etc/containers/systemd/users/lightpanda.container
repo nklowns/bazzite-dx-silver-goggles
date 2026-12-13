@@ -16,6 +16,7 @@ StartLimitBurst=5
 Image=docker.io/lightpanda/browser:nightly@sha256:3501ba6b9598d603c06b809046eb49fabbb06842e3875560110f805e9643a5f5
 ContainerName=lightpanda_cdp
 PublishPort=127.0.0.1:9225:9225
+Environment=LIGHTPANDA_DISABLE_TELEMETRY=true
 Exec=/bin/lightpanda serve --host 0.0.0.0 --port 9225
 
 [Service]
