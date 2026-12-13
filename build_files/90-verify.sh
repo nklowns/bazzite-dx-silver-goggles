@@ -156,6 +156,7 @@ readonly AUDIT_REGISTRY=(
 	"bin|looking-glass-client|Tool: Looking Glass Client|Error"
 	"bin|g15-status|Tool: G15 Status|Error"
 	"bin|g15-boost|Tool: G15 GPU-load Profile Wrapper|Error"
+	"bin|g15-power|Tool: G15 dGPU Power Profile Guard|Error"
 	"bin|bling-check|Tool: Bling Check|Error"
 	"bin|uxplay|Tool: UxPlay AirPlay Receiver|Error"
 	"bin|usbmuxd|Tool: iOS USB Multiplex Daemon|Error"
@@ -164,6 +165,7 @@ readonly AUDIT_REGISTRY=(
 	"bin|ideviceinstaller|Tool: iOS App Installer|Error"
 
 	"unit|/usr/lib/systemd/user/uxplay.service|Behaviour: UxPlay Unit Parses Clean|Error"
+	"unit|/usr/lib/systemd/user/g15-power-hold.service|Behaviour: G15 Power Hold Unit Parses Clean|Error"
 	"unit|/usr/lib/systemd/user/code-server.service|Behaviour: code-server Unit Parses Clean|Error"
 	"unit|/usr/lib/systemd/user/ide-tunnel@.service|Behaviour: IDE Tunnel Unit Parses Clean|Error"
 	"file|/usr/lib/systemd/user/sunshine.service|Asset: Sunshine Streaming Unit|Error"
