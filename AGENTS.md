@@ -493,7 +493,8 @@ KDE widget does (verified: `busctl --system set-property … ActiveProfile s per
   lever on this mobile GPU (NVML sends desktop policy index `0x01`, unmapped by GSP-RM), and `-pm
   1` does not help; the shim that remaps to `0x08` writes asynchronously (verified: raise back to
   115 W lagged tens of seconds after "All done"), so it needs polling. Capability, measurements
-  and the symptom index: `docs/GPU-FINDINGS.md` G-003.
+  and the symptom index: `docs/GPU-FINDINGS.md` G-003; the 130 W ceiling, NVPCF/Dynamic Boost and
+  the secondary surfaces (RTD3, RAPL, `-lgc`) are in `docs/GPU-POWER.md`.
 
 Both stay away from `fanN_boost` writes, which *would* need root — the profile switch already
 delivers `boost=100`, which is the whole measured win.

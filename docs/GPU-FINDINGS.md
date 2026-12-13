@@ -226,6 +226,10 @@ logo depois. Qualquer ferramenta que use `-pl` precisa **polling do
 `enforced.power.limit`**, não confiar no retorno do comando. Isso reforça a
 escolha do perfil como alavanca: é o que o EC aplica de forma determinística.
 
+Teto de 130 W (aceito na política, sem ganho no burst), Dynamic Boost/NVPCF
+bloqueado pelo firmware e as demais superfícies (RTD3, RAPL, `-lgc`):
+[`GPU-POWER.md`](./GPU-POWER.md).
+
 **Detecção rápida.**
 
 ```bash
