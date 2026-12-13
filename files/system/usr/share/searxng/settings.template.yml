@@ -103,6 +103,7 @@ categories_as_tabs:
   archive:
   local:
   forums:
+  shadow:
 
 engines:
   # ==========================================
@@ -480,14 +481,14 @@ engines:
     timeout: 8.0
 
   # ==========================================
-  # SHADOW FALLBACK ENGINES (não entram nas abas/buscas padrão;
-  # acionados explicitamente via `-e` ou failover automático do `engine_circuit`)
+  # SHADOW FALLBACK ENGINES (esfera isolada `shadow:` em categories_as_tabs
+  # para o SearXNG NÃO promover para `general`; acionados só via `-e` / engine_circuit)
   # ==========================================
-  # WARP shadows (SOCKS5: preserva TLS fingerprint do curl_cffi, troca IP/BGP)
+  # WARP shadows (SOCKS5h: preserva TLS fingerprint do curl_cffi, troca IP/BGP)
   - name: duckduckgo warp
     engine: duckduckgo
     shortcut: wddg
-    categories: [warp_fallback]
+    categories: [shadow]
     network: warp
     disabled: false
     timeout: 8.0
@@ -495,7 +496,7 @@ engines:
   - name: google cse warp
     engine: google_cse
     shortcut: wgcse
-    categories: [warp_fallback]
+    categories: [shadow]
     network: warp
     disabled: false
     timeout: 8.0
@@ -503,7 +504,7 @@ engines:
   - name: naver warp
     engine: naver
     shortcut: wnaver
-    categories: [warp_fallback]
+    categories: [shadow]
     network: warp
     disabled: false
     timeout: 8.0
@@ -511,7 +512,7 @@ engines:
   - name: v2ex warp
     engine: json_engine
     shortcut: wv2ex
-    categories: [warp_fallback]
+    categories: [shadow]
     network: warp
     paging: false
     search_url: "https://www.sov2ex.com/api/search?q={query}&size=10"
@@ -528,7 +529,7 @@ engines:
     engine: stackexchange
     api_site: stackoverflow
     shortcut: tso
-    categories: [trawl_fallback]
+    categories: [shadow]
     network: trawl
     disabled: false
     timeout: 15.0
@@ -536,7 +537,7 @@ engines:
   - name: arch linux wiki trawl
     engine: archlinux
     shortcut: talw
-    categories: [trawl_fallback]
+    categories: [shadow]
     network: trawl
     disabled: false
     timeout: 15.0
@@ -544,7 +545,7 @@ engines:
   - name: duckduckgo trawl
     engine: duckduckgo
     shortcut: tddg
-    categories: [trawl_fallback]
+    categories: [shadow]
     network: trawl
     disabled: false
     timeout: 15.0

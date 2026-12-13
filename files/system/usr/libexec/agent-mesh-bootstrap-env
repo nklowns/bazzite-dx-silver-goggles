@@ -182,7 +182,8 @@ if [[ ! -f "$TRAWL_DIR/trawl.env.example" ]]; then
 
 # Upstream proxy pool for Tier 3 challenge solving (comma-separated or single URL)
 # To isolate Trawl Tier 3 traffic via the opt-in Cloudflare WARP egress (or run: ujust mesh trawl-warp on):
-# PROXY_URL=socks5h://warp:1080
+# Trawl browserSessions.ts accepts http://, https://, and socks5:// (not socks5h://).
+# PROXY_URL=socks5://warp:1080
 
 # Upstream residential proxy pool for Tier 4 escalation
 # RESIDENTIAL_PROXY_URL=socks5://user:pass@residential.example.com:1080

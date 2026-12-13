@@ -204,23 +204,23 @@ mesh ACTION="" *ARGS:
                 mkdir -p /var/srv/trawl
                 touch "$TRAWL_ENV"
                 grep -vE '^PROXY_URL=' "$TRAWL_ENV" > "${TRAWL_ENV}.tmp" || true
-                echo "PROXY_URL=socks5h://warp:1080" >> "${TRAWL_ENV}.tmp"
+                echo "PROXY_URL=socks5://warp:1080" >> "${TRAWL_ENV}.tmp"
                 cat "${TRAWL_ENV}.tmp" > "$TRAWL_ENV" && rm -f "${TRAWL_ENV}.tmp"
                 systemctl --user start mesh-warp.service
                 systemctl --user restart mesh-trawl.service
-                echo "✅ Trawl Tier 3 isolado via WARP (PROXY_URL=socks5h://warp:1080)."
+                echo "✅ Trawl Tier 3 isolado via WARP (PROXY_URL=socks5://warp:1080)."
                 ;;
             off)
                 if [[ -f "$TRAWL_ENV" ]]; then
-                    grep -vE '^PROXY_URL=socks5h://warp:1080$' "$TRAWL_ENV" > "${TRAWL_ENV}.tmp" || true
+                    grep -vE '^PROXY_URL=socks5://warp:1080$' "$TRAWL_ENV" > "${TRAWL_ENV}.tmp" || true
                     cat "${TRAWL_ENV}.tmp" > "$TRAWL_ENV" && rm -f "${TRAWL_ENV}.tmp"
                 fi
                 systemctl --user restart mesh-trawl.service
                 echo "✅ Trawl voltou ao egress direto (rollback concluído)."
                 ;;
             status)
-                if [[ -f "$TRAWL_ENV" ]] && grep -q '^PROXY_URL=socks5h://warp:1080$' "$TRAWL_ENV"; then
-                    echo "trawl-warp: ON (PROXY_URL=socks5h://warp:1080)"
+                if [[ -f "$TRAWL_ENV" ]] && grep -q '^PROXY_URL=socks5://warp:1080$' "$TRAWL_ENV"; then
+                    echo "trawl-warp: ON (PROXY_URL=socks5://warp:1080)"
                 else
                     echo "trawl-warp: OFF (egress direto)"
                 fi
