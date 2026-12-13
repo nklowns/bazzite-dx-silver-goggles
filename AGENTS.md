@@ -246,7 +246,8 @@ The AI Studio stack follows a **Single Unified Mode** architecture based on **Ro
 The Agent Mesh integrates privacy-respecting search, web intelligence, and headless automation for AI agents (Claude, Gemini, NOMAD) following a strict **Tailscale-first** and **KISS Delegation** approach. Client tools, MCP servers, and governance policies are managed in user space (e.g. via personal harness or dotfiles), decoupling agent consumption from the host OS image.
 
 - **SearXNG Metasearch (`mesh-searxng.container`, Port :61387)**:
-  - Aggregates 9 unpolluted spheres: `general`, `it`, `science` (arXiv, Semantic Scholar, Z-Library, Anna's Archive), `indie` (Marginalia, Neocities), `p2p` (Mwmbl), `onions` (Ahmia via Tor), `i2p` (I2P Search, Legwork via i2pd), `archive` (OpenLibrary, Z-Library, Library of Congress), `local` (Recoll Xapian index of user workspaces and `~/Documents`).
+  - Aggregates 10 unpolluted spheres: `general` (Brave API, Google CSE, Bing, Yandex, Naver, DuckDuckGo, Wikipedia, Wikidata), `it`, `science` (arXiv, Semantic Scholar, OpenAlex, Anna's Archive), `indie` (Marginalia, Neocities), `p2p` (Mwmbl, YaCy), `onions` (Ahmia via Tor), `i2p` (Legwork via i2pd), `archive` (OpenLibrary, Z-Library, Library of Congress), `local` (Recoll Xapian index of user workspaces and `~/Documents`), and `forums` (Zenn, Qiita, V2EX, OpenNET — free public APIs/HTML separated from `general` latency).
+  - Sets `general.contact_url` (required since SearXNG `#6870` for Wikimedia engines) and keeps clean API/curl_cffi engines direct (reserving `network: trawl` for WAF targets with 12s timeout).
   - JSON API enabled for programmatic agent queries (`format=json`).
   - Native Wayback Machine integration: `ui.cache_url: https://web.archive.org/web/` for all cached links.
   - Tailscale-first: `ujust mesh remote on searxng` publishes TLS endpoint at `https://<tailscale-fqdn>:61387`.
@@ -259,10 +260,14 @@ The Agent Mesh integrates privacy-respecting search, web intelligence, and headl
   - Recipes: `72-agent-mesh.just` (`ujust mesh [up|down|status|remote] vane`, `ujust mesh vane-llama-sync`).
 
 - **Trawl Anti-Bot Solver (`mesh-trawl.container`, Port :8191 / :8192)**:
-  - Cloudflare Turnstile, DDoS-Guard & WAF bypass engine powered by Camoufox Firefox + Whisper STT audio solver.
+  - Cloudflare Turnstile, DDoS-Guard & WAF bypass engine powered by Camoufox Firefox + `TIER1_TRANSPORT=wreq` (Firefox TLS/HTTP2 impersonation) + Whisper STT audio solver.
   - Standby by default (0 MB cold-boot). Auto-started transparently or via `ujust mesh up trawl`.
   - Session and clearance cookie persistence via Redis DB 2 (`nomad-redis:6379/2`).
   - Recipes: `72-agent-mesh.just` (`ujust mesh [up|down|status|logs] trawl`).
+
+- **Cloudflare WARP Secondary Egress (`mesh-warp.container`, Port :40000, opt-in)**:
+  - Optional secondary IPv4/IPv6 SOCKS5/HTTP egress proxy (`caomingjun/warp`, `Memory=256M`, loopback `127.0.0.1:40000`, internal alias `warp:1080`, wired as `outgoing.networks.warp` in SearXNG).
+  - Strictly opt-in (`ujust mesh up warp`, not part of default `ujust mesh up`, zero boot cost).
 
 - **Tor SOCKS5 Proxy (`mesh-tor.container`, Port :9050 / :9080)**:
   - Ultra-lightweight Alpine Tor daemon (~25 MB RAM).
