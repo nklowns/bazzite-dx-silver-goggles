@@ -246,8 +246,56 @@ mesh ACTION="" *ARGS:
         check_port "Mozilla Firefox" 9224 "~/.mozilla/firefox-cdp (--no-remote)"
         check_port "Lightpanda" 9225 "In-Memory Zig Headless (zero profile)"
         ;;
+    verify-e2e)
+        echo "=== ✅ AGENT MESH E2E INVARIANTS CHECK ==="
+        fail=0
+        pass() { printf '  [PASS] %s\n' "$1"; }
+        err()  { printf '  [FAIL] %s\n' "$1"; fail=1; }
+
+        if curl -sf http://127.0.0.1:61387/healthz >/dev/null 2>&1; then
+            cfg="$(curl -s -m 8 http://127.0.0.1:61387/config)"
+            shadow_leak="$(jq -r '[.engines[] | select((.categories | index("general")) and (.name | test("warp|trawl")))] | length' <<<"$cfg")"
+            shadow_cnt="$(jq -r '[.engines[] | select((.categories | index("shadow")) and .enabled)] | length' <<<"$cfg")"
+            brave_on="$(jq -r '[.engines[] | select(.name == "brave")][0].enabled // false' <<<"$cfg")"
+            [[ "$shadow_leak" == "0" ]] && pass "SearXNG shadow isolation (general_has_shadow=0, active_shadows=$shadow_cnt)" || err "SearXNG shadow leaked into general ($shadow_leak)"
+            [[ "$brave_on" == "true" ]] && pass "SearXNG Brave API enabled" || err "SearXNG Brave API disabled"
+        else
+            err "SearXNG offline on 127.0.0.1:61387"
+        fi
+
+        if curl -sf http://127.0.0.1:8191/health >/dev/null 2>&1; then
+            t1="$(podman inspect mesh_trawl 2>/dev/null | jq -r '.[0].Config.Env[]?' | grep '^TIER1_TRANSPORT=' || true)"
+            [[ "$t1" == "TIER1_TRANSPORT=wreq" ]] && pass "Trawl healthy ($t1)" || err "Trawl missing TIER1_TRANSPORT=wreq (got: ${t1:-none})"
+        else
+            err "Trawl offline on 127.0.0.1:8191"
+        fi
+
+        if grep -q 'LIGHTPANDA_DISABLE_TELEMETRY=true' /usr/bin/lightpanda 2>/dev/null; then
+            pass "Lightpanda wrapper disables telemetry"
+        else
+            err "Lightpanda wrapper missing LIGHTPANDA_DISABLE_TELEMETRY=true"
+        fi
+
+        if systemctl --user cat mesh-warp.service 2>/dev/null | grep -q 'RuntimeMaxSec=1800'; then
+            pass "mesh-warp.service loaded with 30m auto-sleep (RuntimeMaxSec=1800)"
+        else
+            err "mesh-warp.service missing RuntimeMaxSec=1800"
+        fi
+
+        if systemctl --user is-active --quiet mesh-recoll.service; then
+            if curl -sf -m 8 "http://127.0.0.1:61389/json?query=test&page=1&highlight=0" >/dev/null 2>&1; then
+                pass "Recoll paginated /json query healthy"
+            else
+                err "Recoll /json query failed"
+            fi
+        else
+            pass "Recoll in standby (skipped)"
+        fi
+
+        exit "$fail"
+        ;;
     help | -h | --help)
-        echo "Uso: ujust mesh <status|up [svc]|down [svc]|restart [svc]|logs <svc>|remote <on|off|status> [svc]|boot <on|off|status> <svc>|prefetch [svc]|canary|canary-warp|warp-rotate|trawl-warp <on|off|status>|recoll-index|vane-llama-sync|cdp-matrix>"
+        echo "Uso: ujust mesh <status|up [svc]|down [svc]|restart [svc]|logs <svc>|remote <on|off|status> [svc]|boot <on|off|status> <svc>|prefetch [svc]|canary|canary-warp|warp-rotate|trawl-warp <on|off|status>|verify-e2e|recoll-index|vane-llama-sync|cdp-matrix>"
         ;;
     *)
         echo "❌ Ação desconhecida para mesh: '$OPT'" >&2
