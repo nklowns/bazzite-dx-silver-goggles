@@ -34,6 +34,8 @@ FLOOR="${G15_POWER_FLOOR:-110}"
 INTERVAL="${G15_POWER_INTERVAL:-1}"
 MAX_ITER="${G15_POWER_MAX_ITERATIONS:-0}"
 STATE_DIR="${G15_POWER_STATE_DIR:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/g15-power}"
+SYSTEMCTL="${G15_POWER_SYSTEMCTL:-systemctl}"
+HOLDERS_DIR="$STATE_DIR/holders"
 PPD=(--system net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile)
 
 # tuned-ppd can be busy applying a profile and hold the reply for its own
@@ -186,6 +188,68 @@ cmd_guard() {
 	return 0
 }
 
+holders_list() {
+	local f out=()
+	for f in "$HOLDERS_DIR"/*; do
+		[[ -e "$f" ]] && out+=("$(basename "$f")")
+	done
+	printf '%s' "${out[*]}"
+}
+
+# A guard is a singleton unit, so `release` used to stop whatever hold was
+# running — including one another agent had just taken. Leases make ownership
+# explicit: `hold <name>` creates one, `release <name>` drops only that one, and
+# the unit stops only when the last lease is gone. `release --force` is the
+# escape hatch for a stale lease.
+cmd_hold() {
+	local name="${1:-${USER:-$(id -un)}}"
+	[[ "$name" =~ ^[A-Za-z0-9._@-]+$ ]] || {
+		echo "invalid holder name: $name" >&2
+		return 2
+	}
+	mkdir -p "$HOLDERS_DIR" || return 1
+	: >"$HOLDERS_DIR/$name"
+	if ! "$SYSTEMCTL" --user start g15-power-hold.service; then
+		rm -f "$HOLDERS_DIR/$name"
+		echo "could not start g15-power-hold.service" >&2
+		return 1
+	fi
+	echo "hold: $name (holders: $(holders_list))"
+}
+
+cmd_release() {
+	local name="${1:-}"
+	if [[ "$name" == "--force" ]]; then
+		"$SYSTEMCTL" --user stop g15-power-hold.service 2>/dev/null || true
+		rm -rf "$HOLDERS_DIR"
+		echo "released all holds; guard stopped"
+		return 0
+	fi
+	if [[ ! -d "$HOLDERS_DIR" ]] || ! compgen -G "$HOLDERS_DIR/*" >/dev/null; then
+		"$SYSTEMCTL" --user stop g15-power-hold.service 2>/dev/null || true
+		rm -rf "$HOLDERS_DIR"
+		echo "released (no leases); guard stopped if it was running"
+		return 0
+	fi
+	if [[ -z "$name" ]]; then
+		echo "held by: $(holders_list)" >&2
+		echo "release <name> to drop only yours, or --force to stop all" >&2
+		return 1
+	fi
+	if [[ ! -e "$HOLDERS_DIR/$name" ]]; then
+		echo "no lease for '$name'; held by: $(holders_list)" >&2
+		return 1
+	fi
+	rm -f "$HOLDERS_DIR/$name"
+	if compgen -G "$HOLDERS_DIR/*" >/dev/null; then
+		echo "release: $name (still held by: $(holders_list))"
+		return 0
+	fi
+	rmdir "$HOLDERS_DIR" 2>/dev/null || true
+	"$SYSTEMCTL" --user stop g15-power-hold.service 2>/dev/null || true
+	echo "release: $name; no holders left, guard stopped"
+}
+
 usage() {
 	cat >&2 <<'EOF'
 usage: g15-power [status|check|restore|guard]
@@ -193,7 +257,10 @@ usage: g15-power [status|check|restore|guard]
   status   show PPD profile, platform profiles and the enforced limit (exit 1 when capped)
   check    one-line bench gate: exit 0 at >= 110 W, exit 1 with the cause when capped
   restore  set the PPD profile back to performance and wait for the limit to recover
-  guard    hold performance in the foreground (poll every 2 s, log every restore)
+  guard    hold performance in the foreground (poll every 1 s, log every restore)
+  hold [name]      take a named hold and start the guard (default: $USER)
+  release [name]   drop only your hold; the guard stops when none remain
+  release --force  stop the guard and clear every hold (stale-lease cleanup)
 EOF
 	exit 64
 }
@@ -203,6 +270,8 @@ status) cmd_status ;;
 check) cmd_check ;;
 restore) cmd_restore ;;
 guard) cmd_guard ;;
+hold) cmd_hold "${2:-}" ;;
+release) cmd_release "${2:-}" ;;
 -h | --help | help) usage ;;
 *) usage ;;
 esac

@@ -487,7 +487,8 @@ KDE widget does (verified: `busctl --system set-property … ActiveProfile s per
   (what `tuned-ppd` applies for the PPD `power-saver` profile) caps it at **45 W**, cutting decode
   3–4×. So a "mystery 45 W clamp" with `Requested`/`Default` still at 115 W is a power-profile
   regression, not an EC brake: `ujust g15-power check` gates a benchmark (exit 1 with the cause)
-  and `ujust g15-power hold` starts an on-demand user guard that pulls any `quiet`/`cool`/
+  and `ujust g15-power hold <nome>` starts an on-demand user guard under a named lease (a
+  `release` from another agent does not stop it; the unit stops when the last lease is gone) that pulls any `quiet`/`cool`/
   `power-saver` back to `performance` for the duration, logging the pre-restore profiles to the
   journal and to `${XDG_RUNTIME_DIR}/g15-power/restores.jsonl`. `nvidia-smi -pl` is **not** the
   lever on this mobile GPU (NVML sends desktop policy index `0x01`, unmapped by GSP-RM), and `-pm

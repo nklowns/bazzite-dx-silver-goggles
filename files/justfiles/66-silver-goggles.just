@@ -559,11 +559,13 @@ g15-profile profile="":
 
 # Diagnose/hold the dGPU power limit (quiet/cool thermal mode caps it at 45 W)
 [group('hardware')]
-g15-power ACTION="":
+g15-power ACTION="" *ARGS:
     #!/usr/bin/env bash
     set -uo pipefail
     BIN=/usr/bin/g15-power
     [[ -x "$BIN" ]] || { echo "g15-power not installed (image update pending)." >&2; exit 1; }
+    # shellcheck disable=SC2086
+    set -- {{ ARGS }}
     case "{{ ACTION }}" in
     "" | status | check | restore)
         if [[ -n "{{ ACTION }}" ]]; then
@@ -572,12 +574,8 @@ g15-power ACTION="":
             "$BIN" status
         fi
         ;;
-    hold)
-        systemctl --user start g15-power-hold.service
-        systemctl --user --no-pager --lines=0 status g15-power-hold.service || true
-        ;;
-    release) systemctl --user stop g15-power-hold.service ;;
-    *) echo "Uso: ujust g15-power <status|check|restore|hold|release>" >&2; exit 2 ;;
+    hold | release) "$BIN" "{{ ACTION }}" "$@" ;;
+    *) echo "Uso: ujust g15-power <status|check|restore|hold [nome]|release [nome|--force]>" >&2; exit 2 ;;
     esac
 
 # Toggle laptop's built-in keyboard (enable/disable/toggle/status)

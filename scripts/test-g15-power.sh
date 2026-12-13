@@ -36,6 +36,12 @@ cat >"${mock_bin}/tuned-adm" <<'EOF'
 printf 'Current active profile: %s\n' "$(cat "$MOCK_TUNED_FILE")"
 EOF
 
+cat >"${mock_bin}/systemctl" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >>"$MOCK_SYSTEMCTL_LOG"
+exit 0
+EOF
+
 # Mirrors tuned-ppd: setting ActiveProfile also drives the thermal mode, so the
 # fake sysfs and the fake enforced limit follow it exactly as the EC does.
 cat >"${mock_bin}/busctl" <<'EOF'
@@ -72,17 +78,21 @@ chmod +x "${mock_bin}"/*
 
 run_g15() {
 	local rc=0
+	local -a args=("${arg:-status}")
+	[[ -n "${arg2:-}" ]] && args+=("$arg2")
 	out="$(env PATH="${mock_bin}:${PATH}" \
 		G15_POWER_SYSFS="$tmp/sysfs" \
 		G15_POWER_INTERVAL=0.1 \
 		G15_POWER_MAX_ITERATIONS="${MOCK_MAX_ITER:-0}" \
 		G15_POWER_STATE_DIR="$tmp/state" \
+		G15_POWER_SYSTEMCTL="$mock_bin/systemctl" \
+		MOCK_SYSTEMCTL_LOG="$tmp/systemctl.log" \
 		MOCK_LIMIT_FILE="$tmp/limit" \
 		MOCK_PPD_FILE="$tmp/ppd" \
 		MOCK_TUNED_FILE="$tmp/tuned" \
 		MOCK_PP_FILES="$sysfs" \
 		MOCK_PP1_FILES="$sysfs1" \
-		"$bin" "${arg:-status}" 2>&1)" || rc=$?
+		"$bin" "${args[@]}" 2>&1)" || rc=$?
 	return $rc
 }
 
@@ -102,7 +112,8 @@ expect() {
 	shift 3
 	local rc=0
 	arg="${1:-status}"
-	run_g15 "$@" >/dev/null 2>&1 || rc=$?
+	arg2="${2:-}"
+	run_g15 >/dev/null 2>&1 || rc=$?
 	if [[ "$rc" -ne "$want_rc" ]]; then
 		printf '  [FAIL] %s (exit %s, want %s)\n' "$name" "$rc" "$want_rc" >&2
 		printf '%s\n' "$out" | sed 's/^/      /' >&2
@@ -206,6 +217,33 @@ fi
 reset_state
 printf '[N/A]\n' >"$tmp/limit"
 expect "unreadable limit is not healthy" 1 "CAPPED" status
+
+# Held leases: release must drop only the caller's hold, and the unit must
+# stop only when the last lease is gone. This is the fix for the incident where
+# a release from one agent stopped another agent's guard.
+rm -rf "$tmp/state" "$tmp/systemctl.log"
+mkdir -p "$tmp/state"
+expect "hold owns a lease" 0 "hold: bench" hold bench
+if [[ -f "$tmp/state/holders/bench" ]]; then
+	pass_test "lease file exists for bench"
+else
+	fail_test "lease file exists for bench"
+fi
+expect "second hold coexists" 0 "holders: bench other" hold other
+expect "release one keeps the other" 0 "still held by: other" release bench
+if grep -q -- '--user stop' "$tmp/systemctl.log"; then
+	fail_test "release of one hold does not stop the unit"
+else
+	pass_test "release of one hold does not stop the unit"
+fi
+expect "release without a name refuses" 1 "held by: other" release
+expect "release the last stops the unit" 0 "no holders left" release other
+if grep -q -- '--user stop' "$tmp/systemctl.log"; then
+	pass_test "last release stops the unit"
+else
+	fail_test "last release stops the unit"
+fi
+expect "release --force clears everything" 0 "released all" release --force
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 ((fail == 0)) || exit 1
