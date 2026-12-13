@@ -1,54 +1,41 @@
 # ==============================================================================
-# SearXNG Metasearch Engine Configuration — 9 Search Spheres
+# SearXNG Metasearch Engine Configuration — 10 Search Spheres
 # ==============================================================================
 # Managed declaratively by Bazzite silver-goggles image & agent-mesh-bootstrap-env.
-# 
+#
 # SPHERES (as declared in categories_as_tabs below):
-# 1. Clearnet General: brave (api), google, mojeek, wikipedia, wikidata, duckduckgo,
-#    + native-index: yandex, naver, bing
-# 2. Dev & IT (:!it): github, gitlab, stackoverflow, arch linux wiki, pypi, npm, crates.io, docker hub, repology, nvd, huggingface, baidu kaifa
-# 3. Science (:!science): arxiv, semantic scholar, annas archive
-# 4. Indie & Small Web (:!indie): marginalia, neocities, mwmbl
+# 1. Clearnet General: brave (api), google cse, bing, yandex, naver, duckduckgo,
+#    wikipedia, wikidata, marginalia, mwmbl
+# 2. Dev & IT (:!it): github, gitlab, stackoverflow, arch linux wiki, pypi, npm,
+#    crates.io, docker hub, repology, nvd, huggingface, hackernews
+# 3. Science (:!science): arxiv, semantic scholar, openalex, annas archive
+# 4. Indie & Small Web (:!indie): marginalia, neocities
 # 5. P2P (:!p2p): mwmbl, yacy (remote public pool https://yacy.searchlab.eu)
 # 6. Onions (:!onions): ahmia via internal Tor proxy (socks5h://tor:9050)
-# 7. I2P (:!i2p): i2p search engines via the internal i2pd router proxies
-# 8. Web Histórica & Arquivos (:!archive): openlibrary, loc, annas archive
+# 7. I2P (:!i2p): legwork via the internal i2pd router proxy
+# 8. Web Histórica & Arquivos (:!archive): openlibrary, loc, annas archive, z-library
 # 9. Local (:!local): recoll Xapian index of the registered workspaces
+# 10. Regional Tech Forums (:!forums): zenn (ja), qiita (ja), v2ex (zh-CN), opennet (ru)
 #
-# MULTILINGUAL SEARCH — measured 2026-11-10 on the G15 (JSON API, host exit).
-# Scope is a fixed list of 10 target languages: pt-BR, en, ru, zh, ja, de, fr, es, ar, ko.
+# MULTILINGUAL SEARCH — measured 2026-11-10 & re-measured 2026-12-13 on SearXNG 2026.12.12
+# (JSON API, host exit). Scope: pt-BR, en, ru, zh, ja, de, fr, es, ar, ko.
 #
 # `brave` (engine: braveapi) has no language-aware index: `language=ja|de|ru` and
 # the `:ja` prefix returned the SAME results as the plain English query. The
 # `language` filter is therefore not the lever; native queries are, and general
-# fallbacks are what keep the 6 languages without a dedicated engine alive if
-# brave is suspended.
+# fallbacks + regional forum engines keep non-English coverage alive.
 #
-# Coverage map (measured):
-#   ru  yandex      'погода'         10 (gismeteo.ru)  · en 'weather' 10 · lang=pt-BR 10
-#   ko  naver       '뉴스'            9 (news.naver.com) · en 'weather'  3 · lang=pt-BR  9
-#   zh  baidu kaifa 'python asyncio' 10 (blog.csdn.net) — categoria it
-#   zh  bing        '天气'           10  · 360search responde (6) mas custa +1.7 s (pt) / +4.7 s (zh)
-#   ja/de/fr/es/ar/pt-BR/en via bing (fallback geral), 10 resultados cada, ~0.3 s:
-#       '東京 天気' · 'Wetter Berlin' · 'météo Paris' · 'clima Madrid' ·
-#       'أخبار اليوم' · 'previsão do tempo' · 'weather London'
-#   baidu (general) devolve CAPTCHA / "HTTP connection error" do exit atual.
-#   seznam (cs) timeout em 2 de 2 tentativas — cs está fora da lista de 10.
-#   startpage nao e registrado por este build (ausente de searx.engines, 264 carregadas).
-#
-# TRAWL (anti-bot) — A/B medido no mesmo exit, `network: trawl` nestes motores:
-#   baidu -> CAPTCHA · seznam -> CAPTCHA · 360search -> CAPTCHA (direto devolvia 6),
-#   as tres em ~3 ms: o trawl respondeu "Suspended: CAPTCHA", ou seja, estava
-#   recusando request, nao resolvendo. Ele já é o caminho declarado de
-#   google/mojeek/wikipedia/wikidata/duckduckgo, e `google` continua "access
-#   denied" mesmo por ele. Por isso os motores de índice nativo acima ficam
-#   **diretos** de propósito — é medicao, nao descuido.
+# TRAWL (MITM proxy) — measured 2026-12-13:
+# Routing ordinary APIs and curl_cffi engines through Trawl MITM (:8192) terminates TLS
+# and strips SearXNG's curl_cffi browser fingerprint (breaking DDG #6946 and causing
+# timeouts on clean APIs like arch linux wiki/wikipedia). All standard engines stay
+# DIRECT; `network: trawl` is reserved strictly for WAF/Turnstile targets (`annas archive`,
+# `z-library`) with timeouts long enough for Tier 3 browser solves.
 #
 # CONTRATO DE IDIOMA: consultar no idioma que indexa o conteudo (query nativa) e
 # responder no idioma pedido pelo chamador. O SearXNG nao traduz resultado; a
 # obrigacao dele é nao descartar — por isso `languages` fica sem lista e
-# `default_lang` herda `auto`. Medido: `language=pt-BR` + query nativa nao muda
-# a contagem (yandex 10, naver 9, bing 10).
+# `default_lang` herda `auto`.
 # ==============================================================================
 
 use_default_settings: true
@@ -56,6 +43,9 @@ use_default_settings: true
 general:
   debug: false
   instance_name: "Agent Mesh SearXNG"
+  # Required since SearXNG PR #6870 (2026-11): wikipedia, wikidata and openstreetmap
+  # auto-disable on startup if general.contact_url is unset.
+  contact_url: "https://github.com/nklowns/bazzite-dx-silver-goggles"
 
 server:
   secret_key: "@SEARXNG_SECRET_KEY@"
@@ -73,9 +63,7 @@ search:
     - json
   # `default_lang` fica no herdado do use_default_settings (auto) e `languages`
   # continua sem lista, de proposito: chamada de API sem `language` nao pode ser
-  # estreitada. Medido: motores de indice nativo mantem o resultado nativo mesmo
-  # com `language=pt-BR`, entao curar a lista nao acrescentaria cobertura e
-  # filtraria quem passa o proprio idioma.
+  # estreitada.
 
 valkey:
   url: redis://redis:6379/1
@@ -86,7 +74,6 @@ redis:
 outgoing:
   request_timeout: 8.0
   max_request_timeout: 20.0
-  useragent_suffix: "AgentMesh/1.0 (https://github.com/nklowns/bazzite-dx-silver-goggles)"
   pool_connections: 100
   enable_http2: true
   using_tor_proxy: false
@@ -113,141 +100,156 @@ categories_as_tabs:
   i2p:
   archive:
   local:
+  forums:
 
 engines:
   # ==========================================
-  # ESFERA 1: CLEARNET GERAL
+  # ESFERA 1: CLEARNET GERAL (todos diretos — preserva curl_cffi)
   # ==========================================
-  # startpage: NAO registrado por este build do SearXNG (ausente de searx.engines,
-  # com 264 engines carregadas) — a stanza seria inerte, não apenas desligada.
-  # Reavaliar a cada bump do SearXNG.
-  - name: startpage
-    disabled: true
-
   - name: lemmy communities
-    network: trawl
     disabled: false
 
   - name: lemmy posts
-    network: trawl
     disabled: false
 
-  # brave (API): índice sem suporte a idioma — `language=xx` e o prefixo `:xx`
-  # devolvem os mesmos resultados da query em inglês. Cobertura multilíngue vem
-  # dos motores de índice nativo abaixo (yandex, naver, bing), não do parâmetro.
+  # brave (API): índice sem suporte a idioma — cobertura multilíngue vem
+  # dos motores de índice nativo abaixo (bing, yandex, naver) e da esfera `forums`.
   - name: brave
     engine: braveapi
     api_key: "@BRAVE_API_KEY@"
     categories: [general, it]
     disabled: false
     weight: 2.0
-    timeout: 3.5
+    timeout: 4.0
 
-  - name: google
-    engine: google
-    network: trawl
+  - name: google cse
+    engine: google_cse
     categories: [general, it]
     disabled: false
-    weight: 3
-    timeout: 2.5
+    weight: 2.0
+    timeout: 5.0
 
-  - name: mojeek
-    engine: mojeek
-    categories: [general]
-    network: trawl
+  - name: duckduckgo
+    engine: duckduckgo
+    categories: [general, it]
     disabled: false
+    weight: 1.5
+    timeout: 5.0
 
-  - name: qwant
-    disabled: true
+  - name: bing
+    categories: [general, it]
+    disabled: false
+    weight: 1.8
+    timeout: 4.0
+
+  - name: yandex
+    categories: [general, it]
+    disabled: false
+    weight: 1.5
+    timeout: 5.0
+
+  - name: naver
+    categories: [general, it]
+    disabled: false
+    weight: 1.2
+    # 6.0: cold start ocasionalmente passa de 5.0 s no exit atual.
+    timeout: 6.0
 
   - name: wikipedia
     engine: wikipedia
     categories: [general]
-    network: trawl
     disabled: false
     weight: 0.6
 
   - name: wikidata
     engine: wikidata
     categories: [general]
-    network: trawl
     disabled: false
 
-  - name: duckduckgo
-    engine: duckduckgo
-    categories: [general, it]
-    network: trawl
-    disabled: false
-    weight: 1.5
+  # --- Rejeitados na medição (2026-11-10 & 2026-12-13, SearXNG 2026.12.12) ---
+  - name: google
+    engine: google
+    disabled: true
+    # HTTP 403 / access denied direto e via Trawl mesmo após #6892 (gasta 5.7 s antes de suspender);
+    # google cse cobre o índice Google sem penalizar cada rodada.
 
-  # --- Índices nativos (medidos 2026-11-10, saída deste host, sem trawl) ---
-  # Respondem a query nativa e ignoram `language=pt-BR` sem perder resultado.
-  # São o caminho para multilíngue; o parâmetro `language` não é.
-  - name: yandex
-    categories: [general]
-    disabled: false
-    timeout: 4.0
+  - name: mojeek
+    engine: mojeek
+    disabled: true
+    # Marcado inactive: true no upstream (PoW CAPTCHA pesado); 60% 403 + 25% timeout segurando
+    # buscas `general` no teto de 8.0 s.
 
-  - name: naver
-    categories: [general, it]
-    disabled: false
-    weight: 1.2
-    # 5.0: cold start mediu 2.3 s; 4.0 derrubou a primeira chamada por timeout.
-    timeout: 5.0
+  - name: qwant
+    disabled: true
+    # access denied (HTTP 403) do exit atual em 2026-12-13.
 
-  - name: bing
-    categories: [general, it]
-    disabled: false
-    weight: 1.5
-    timeout: 3.0
+  - name: startpage
+    disabled: true
+    # CAPTCHA / PoW Anubis do exit atual em 2026-12-13.
 
-  # --- Rejeitados na medição: ficam desligados com o motivo, não por esquecimento ---
+  - name: yahoo
+    disabled: true
+    # timeout (>5 s) em 2026-12-13.
+
+  - name: yep
+    disabled: true
+    # HTTP error em 2026-12-13.
+
+  - name: privacywall
+    disabled: true
+    # timeout (>5 s) em 2026-12-13.
+
   - name: baidu
     disabled: true
-    # CAPTCHA / "HTTP connection error" em chamadas consecutivas do exit atual.
+    # CAPTCHA / HTTP connection error em chamadas consecutivas do exit atual.
+
+  - name: baidu kaifa
+    disabled: true
+    # 100% timeout em kaifa.baidu.com em 2026-12-13; zh-CN coberto por bing + v2ex (forums).
+
+  - name: sogou
+    disabled: true
+    # unexpected crash no parser upstream em 2026-12-13.
+
+  - name: quark
+    disabled: true
+    # unexpected crash no parser upstream em 2026-12-13.
+
   - name: seznam
     disabled: true
     # timeout em 2 de 2 tentativas (~30 s cada).
+
   - name: 360search
     disabled: true
-    # Responde (6 resultados), mas custa +1.7 s numa agregação pt-BR e +4.7 s
-    # numa zh, sem ganho de resultado. Habilitar sob demanda se precisar de zh.
+    # +1.7 s (pt) / +4.7 s (zh) no agregado sem ganho sobre bing.
 
-  # Motores ruidosos desativados da categoria IT herdada
+  # Motores ruidosos/inativos desativados da categoria IT herdada
   - name: mdn
     disabled: true
 
-  - name: baidu kaifa
-    categories: [it]
-    disabled: false
-    # Índice nativo chinês, categoria it: 'python asyncio' -> 10 (blog.csdn.net).
-    # Diferente de `baidu` (general), que devolve CAPTCHA do exit atual.
-
   - name: habrahabr
     disabled: true
+    # SPA sem SSR no /search/ (0 artigos via xpath); Habr RU já retorna via yandex.
 
   - name: free software directory
     disabled: true
 
   # ==========================================
-  # ESFERA 2: DEV & IT (:!it)
+  # ESFERA 2: DEV & IT (:!it) — APIs diretas, sem MITM
   # ==========================================
   - name: hackernews
-    network: trawl
     disabled: false
     weight: 2
 
   - name: github
     engine: github
     categories: [it]
-    network: trawl
     disabled: false
     weight: 2
 
   - name: gitlab
     engine: gitlab
     categories: [it]
-    network: trawl
     disabled: false
     weight: 1
 
@@ -255,78 +257,66 @@ engines:
     engine: stackexchange
     api_site: stackoverflow
     categories: [it]
-    network: trawl
     disabled: false
     weight: 2
 
   - name: arch linux wiki
     engine: archlinux
     categories: [it]
-    network: trawl
     disabled: false
     weight: 2
 
   - name: pypi
     engine: pypi
     categories: [it]
-    network: trawl
     disabled: false
 
   - name: npm
     engine: npm
     categories: [it]
-    network: trawl
     disabled: false
 
   - name: crates.io
     engine: crates
     categories: [it]
-    network: trawl
     disabled: false
 
   - name: docker hub
     engine: docker_hub
     categories: [it]
-    network: trawl
     disabled: false
 
   - name: repology
     engine: repology
     categories: [it]
-    network: trawl
     disabled: false
 
   - name: nvd
     engine: nvd
     categories: [it]
-    network: trawl
     disabled: false
 
   - name: huggingface
     engine: huggingface
     categories: [it]
-    network: trawl
     disabled: false
 
   # ==========================================
   # ESFERA 3: CIÊNCIA & ACADÊMICO (:!science)
   # ==========================================
   - name: openalex
-    network: trawl
     disabled: false
     weight: 2
 
   - name: arxiv
     engine: arxiv
     categories: [science]
-    network: trawl
     disabled: false
     weight: 2
 
   - name: semantic scholar
     engine: semantic_scholar
     categories: [science]
-    network: trawl
     disabled: false
     weight: 2
 
@@ -335,6 +325,7 @@ engines:
     categories: [archive, science]
     network: trawl
     disabled: false
+    timeout: 12.0
 
   # ==========================================
   # ESFERA 4: INDIE & SMALL WEB (:!indie)
@@ -342,14 +333,12 @@ engines:
   - name: marginalia
     engine: marginalia
     categories: [indie, general]
-    network: trawl
     disabled: false
     weight: 2
 
   - name: neocities
     engine: neocities
     categories: [indie]
-    network: trawl
     disabled: false
 
   # ==========================================
@@ -358,7 +347,6 @@ engines:
   - name: mwmbl
     engine: mwmbl
     categories: [p2p, general]
-    network: trawl
     disabled: false
     weight: 2
 
@@ -388,7 +376,6 @@ engines:
   - name: openlibrary
     engine: openlibrary
     categories: [archive, science]
-    network: trawl
     disabled: false
 
   - name: z-library
@@ -397,12 +384,12 @@ engines:
     categories: [archive, science]
     network: trawl
     disabled: false
+    timeout: 12.0
 
   - name: loc
     engine: loc
     shortcut: locgov
     categories: [archive]
-    network: trawl
     disabled: false
 
   # ==========================================
@@ -438,6 +425,60 @@ engines:
     disabled: false
     timeout: 6.0
 
+  # ==========================================
+  # ESFERA 10: FÓRUNS TÉCNICOS REGIONAIS (:!forums) — APIs/HTML públicos 100% grátis
+  # Separada de `general` para não adicionar latência a buscas gerais.
+  # ==========================================
+  - name: zenn
+    engine: json_engine
+    shortcut: zenn
+    categories: [forums]
+    paging: true
+    search_url: "https://zenn.dev/api/search?q={query}&order=latest&source=articles&page={pageno}"
+    results_query: articles
+    url_query: path
+    url_prefix: "https://zenn.dev"
+    title_query: title
+    content_query: article_type
+    disabled: false
+    timeout: 6.0
 
+  - name: qiita
+    engine: json_engine
+    shortcut: qiita
+    categories: [forums]
+    paging: true
+    search_url: "https://qiita.com/api/v2/items?query={query}&per_page=10&page={pageno}"
+    results_query: ""
+    url_query: url
+    title_query: title
+    content_query: body
+    disabled: false
+    timeout: 6.0
 
+  - name: v2ex
+    engine: json_engine
+    shortcut: v2ex
+    categories: [forums]
+    paging: false
+    search_url: "https://www.sov2ex.com/api/search?q={query}&size=10"
+    results_query: hits
+    url_query: _source/id
+    url_prefix: "https://www.v2ex.com/t/"
+    title_query: _source/title
+    content_query: _source/content
+    disabled: false
+    timeout: 6.0
 
+  - name: opennet
+    engine: xpath
+    shortcut: opennet
+    categories: [forums]
+    paging: false
+    search_url: "https://www.opennet.ru/search.shtml?words={query}"
+    results_xpath: "//dl[dt/strong/a]"
+    url_xpath: "./dt/strong/a/@href"
+    title_xpath: "./dt/strong/a"
+    content_xpath: "./dd"
+    disabled: false
+    timeout: 8.0

@@ -110,7 +110,9 @@ mesh ACTION="" *ARGS:
         test_engine "brave"
         test_engine "google cse"
         test_engine "duckduckgo"
-        test_engine "mojeek"
+        test_engine "bing"
+        test_engine "yandex" "локальный LLM"
+        test_engine "naver" "로컬 LLM"
         test_engine "wikipedia"
         test_engine "github" "antigravity"
         test_engine "arxiv" "quantum computing"
@@ -119,6 +121,10 @@ mesh ACTION="" *ARGS:
         test_engine "lemmy posts" "linux"
         test_engine "marginalia" "personal computers"
         test_engine "mwmbl" "open source"
+        test_engine "zenn" "LLM"
+        test_engine "qiita" "LLM"
+        test_engine "v2ex" "LLM"
+        test_engine "opennet" "linux"
         echo "-----------------------------------------------------------------"
         ;;
     cdp-matrix)
