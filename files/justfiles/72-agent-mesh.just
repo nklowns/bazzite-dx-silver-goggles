@@ -197,7 +197,8 @@ mesh ACTION="" *ARGS:
         ;;
     trawl-warp)
         TRAWL_ENV="/var/srv/trawl/trawl.env"
-        MODE="${TARGET:-status}"
+        MODE="{{ ARGS }}"
+        MODE="${MODE:-status}"
         case "$MODE" in
             on)
                 mkdir -p /var/srv/trawl
