@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Generates configuration files for SearXNG and Vane on first run only.
-# Never overwrites existing files, preserving custom user engines, API keys, and settings across rebases.
+# Converges SearXNG settings.yml from the image template (preserving secret_key and Brave API key)
+# and initializes Vane/Trawl state on first run without overwriting user-managed Vane/Trawl configs.
 set -euo pipefail
 
 # Ensure proper rootless container namespace permissions for /var/srv volumes
@@ -13,7 +13,7 @@ VANE_DIR="/var/srv/vane"
 
 mkdir -p "$SEARXNG_DIR" "$VANE_DIR/data"
 
-# 1. SearXNG Configuration (5 Spheres)
+# 1. SearXNG Configuration (10 Spheres)
 SEARXNG_SETTINGS="$SEARXNG_DIR/settings.yml"
 TEMPLATE_SETTINGS="/usr/share/searxng/settings.template.yml"
 if [[ ! -f "$TEMPLATE_SETTINGS" ]]; then
@@ -27,8 +27,17 @@ if [[ -f "$TEMPLATE_SETTINGS" ]]; then
 	BRAVE_KEY=""
 	if [[ -f "$SEARXNG_SETTINGS" ]]; then
 		SECRET_KEY=$(grep -E '^\s*secret_key:' "$SEARXNG_SETTINGS" | head -n1 | sed -E "s/^[[:space:]]*secret_key:[[:space:]]*//; s/^['\"]*//; s/['\"][[:space:]]*$//" || true)
-		BRAVE_KEY=$(grep -E '^\s*api_key:' "$SEARXNG_SETTINGS" | head -n1 | sed -E "s/^[[:space:]]*api_key:[[:space:]]*//; s/^['\"]*//; s/['\"][[:space:]]*$//" || true)
-		cp -a "$SEARXNG_SETTINGS" "${SEARXNG_SETTINGS}.bak"
+		# Extract api_key strictly from the `name: brave` engine block (never an unrelated engine).
+		BRAVE_KEY=$(awk '
+			/^[[:space:]]*-[[:space:]]*name:[[:space:]]*brave[[:space:]]*$/ { in_brave=1; next }
+			/^[[:space:]]*-[[:space:]]*name:/ { in_brave=0 }
+			in_brave && /^[[:space:]]*api_key:/ {
+				sub(/^[[:space:]]*api_key:[[:space:]]*/, "")
+				gsub(/^["\047]+|["\047]+[[:space:]]*$/, "")
+				print
+				exit
+			}
+		' "$SEARXNG_SETTINGS" || true)
 	fi
 	if [[ -z "$SECRET_KEY" || "$SECRET_KEY" == "@SEARXNG_SECRET_KEY@" || "$SECRET_KEY" == "ultrasecretkey" ]]; then
 		SECRET_KEY="$(openssl rand -hex 32)"
@@ -53,10 +62,31 @@ if [[ -f "$TEMPLATE_SETTINGS" ]]; then
 	/home/*) [ -d "/var${USER_HOME}" ] && USER_HOME="/var${USER_HOME}" ;;
 	esac
 	USER_HOME="${USER_HOME:-/var/home}"
-	sed -e "s/@SEARXNG_SECRET_KEY@/${SECRET_KEY}/g" \
-		-e "s/@BRAVE_API_KEY@/${BRAVE_KEY}/g" \
-		-e "s|@USER_HOME@|${USER_HOME}|g" "$TEMPLATE_SETTINGS" >"$SEARXNG_SETTINGS"
-	chmod 644 "$SEARXNG_SETTINGS"
+	SETTINGS_TMP="$(mktemp "${SEARXNG_DIR}/.settings.yml.XXXXXX")"
+	trap 'rm -f "${SETTINGS_TMP:-}" "${CA_TMP:-}"' EXIT
+	awk -v sk="$SECRET_KEY" -v bk="$BRAVE_KEY" -v uh="$USER_HOME" '
+		function replace_all(str, needle, repl,    out, pos, nlen) {
+			out = ""
+			nlen = length(needle)
+			while ((pos = index(str, needle)) > 0) {
+				out = out substr(str, 1, pos - 1) repl
+				str = substr(str, pos + nlen)
+			}
+			return out str
+		}
+		{
+			line = replace_all($0, "@SEARXNG_SECRET_KEY@", sk)
+			line = replace_all(line, "@BRAVE_API_KEY@", bk)
+			line = replace_all(line, "@USER_HOME@", uh)
+			print line
+		}
+	' "$TEMPLATE_SETTINGS" >"$SETTINGS_TMP"
+	if [[ ! -f "$SEARXNG_SETTINGS" ]] || ! cmp -s "$SETTINGS_TMP" "$SEARXNG_SETTINGS"; then
+		[[ -f "$SEARXNG_SETTINGS" ]] && cp -a "$SEARXNG_SETTINGS" "${SEARXNG_SETTINGS}.bak"
+		cat "$SETTINGS_TMP" >"$SEARXNG_SETTINGS"
+		chmod 644 "$SEARXNG_SETTINGS"
+	fi
+	rm -f "$SETTINGS_TMP"
 elif [[ ! -f "$SEARXNG_SETTINGS" ]]; then
 	SECRET_KEY="$(openssl rand -hex 32)"
 	cat <<EOF >"$SEARXNG_SETTINGS"
@@ -81,7 +111,7 @@ search:
     - html
     - json
 
-redis:
+valkey:
   url: redis://redis:6379/1
 EOF
 	chmod 644 "$SEARXNG_SETTINGS"
@@ -130,12 +160,16 @@ if [[ ! -f "$SYSTEM_CA" ]]; then
 fi
 
 if [[ -f "$SYSTEM_CA" ]]; then
-	cat "$SYSTEM_CA" >"$SEARXNG_CA.tmp"
+	CA_TMP="$(mktemp "${SEARXNG_DIR}/.ca-bundle.crt.XXXXXX")"
+	cat "$SYSTEM_CA" >"$CA_TMP"
 	if [[ -f "$TRAWL_CA" ]]; then
-		cat "$TRAWL_CA" >>"$SEARXNG_CA.tmp"
+		cat "$TRAWL_CA" >>"$CA_TMP"
 	fi
-	mv "$SEARXNG_CA.tmp" "$SEARXNG_CA"
-	chmod 644 "$SEARXNG_CA"
+	if [[ ! -f "$SEARXNG_CA" ]] || ! cmp -s "$CA_TMP" "$SEARXNG_CA"; then
+		cat "$CA_TMP" >"$SEARXNG_CA"
+		chmod 644 "$SEARXNG_CA"
+	fi
+	rm -f "$CA_TMP"
 fi
 
 # 4. Trawl configuration template (egress proxy & STT options)
