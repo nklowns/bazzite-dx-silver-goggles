@@ -74,6 +74,7 @@ run_g15() {
 		G15_POWER_SYSFS="$tmp/sysfs" \
 		G15_POWER_INTERVAL=0.1 \
 		G15_POWER_MAX_ITERATIONS="${MOCK_MAX_ITER:-0}" \
+		G15_POWER_STATE_DIR="$tmp/state" \
 		MOCK_LIMIT_FILE="$tmp/limit" \
 		MOCK_PPD_FILE="$tmp/ppd" \
 		MOCK_TUNED_FILE="$tmp/tuned" \
@@ -173,6 +174,20 @@ printf 'quiet\n' >"$sysfs1/profile"
 printf 'performance\n' >"$tmp/ppd"
 printf '45.00\n' >"$tmp/limit"
 MOCK_MAX_ITER=2 expect "guard reports the PPD it saw" 0 "ppd=performance" guard
+
+# Writing platform-profile-0 low-power alone drives platform-profile-1 to cool
+# on the real hardware, but the two can lag; the guard must catch either side.
+reset_state
+printf 'low-power\n' >"$sysfs/profile"
+printf 'performance\n' >"$sysfs1/profile"
+printf 'performance\n' >"$tmp/ppd"
+printf '45.00\n' >"$tmp/limit"
+MOCK_MAX_ITER=2 expect "guard catches a pp0-only cap" 0 "restored:" guard
+if grep -q '"pp0":"low-power"' "$tmp/state/restores.jsonl" 2>/dev/null; then
+	pass_test "guard records the restore as JSONL"
+else
+	fail_test "guard records the restore as JSONL"
+fi
 
 reset_state
 printf '[N/A]\n' >"$tmp/limit"

@@ -149,24 +149,28 @@ quando se olha depois, e tudo volta sozinho mais tarde. Carga de decode
 de 115 W, mesmo com o mesmo `args_hash`.
 
 **Causa (medida em 2026-12-13).** Não é brake de EC nem limite do `nvidia-smi`:
-é o **modo térmico da Dell**, exposto em
-`/sys/class/platform-profile/platform-profile-1` (driver `dell-pc`) e espelhado
-pelo `tuned-ppd` em `net.hadess.PowerProfiles`. O mapeamento medido, com a GPU
-ociosa e AC conectado:
+é o **modo térmico da Dell**, exposto em dois provedores de `platform-profile`
+que são **acoplados nos dois sentidos** — escrever em um move o outro. Matriz
+completa, GPU ociosa e AC:
 
-| `platform-profile-1` | perfil `tuned` | `Current Power Limit` |
-|---|---|---|
-| `performance` | `throughput-performance-bazzite` | **115 W** |
-| `balanced` | `balanced-bazzite` | **115 W** |
-| `quiet` | `powersave-bazzite` | **45 W** |
-| `cool` | `powersave-bazzite` | **45 W** |
+| escrita | `platform-profile-0` | `platform-profile-1` | limite |
+|---|---|---|---|
+| `pp0=low-power` | `low-power` | `cool` | **45 W** |
+| `pp1=cool` | `low-power` | `cool` | **45 W** |
+| `pp0=quiet` / `pp1=quiet` | `quiet` | `quiet` | **45 W** |
+| `pp0=balanced` / `pp1=balanced` | `balanced` | `balanced` | **115 W** |
+| `pp0=balanced-performance` | `balanced-performance` | `performance` | **115 W** |
+| `pp0=custom` | `custom` | `balanced` | **115 W** |
+| `pp0=performance` / `pp1=performance` | `performance` | `performance` | **115 W** |
 
-Escrever em `platform-profile-1` também move `platform-profile-0`
-(`alienware-wmi`), então o estado de 45 W aparece lá como `quiet`/`low-power`.
+A regra é a classe, não o nome do arquivo: qualquer `low-power`/`quiet`/`cool`
+em **qualquer** dos dois capa a dGPU em 45 W; todo o resto mantém 115 W. O
+`tuned-ppd` espelha o PPD: `performance`/`balanced` → `throughput`/`balanced`,
+`power-saver` → `powersave-bazzite` → `quiet` (com fallback de `low-power`).
 Qualquer coisa que ponha o PPD em `power-saver` — o widget do KDE, um script, um
-`tuned-adm profile powersave-bazzite` esquecido — faz o próximo apply cair em
-`quiet` e capar a GPU. O flag `PerformanceDegraded` do PPD
-(`high-operating-temperature`) acompanha, mas é derivado e não é a causa.
+`tuned-adm` esquecido — faz o próximo apply cair em `quiet` e capar a GPU. O
+flag `PerformanceDegraded` (`high-operating-temperature`) acompanha, mas é
+derivado e não é a causa.
 
 **O que não resolve.** `sudo nvidia-smi -pl 115` imprime
 `Changing power management limit is not supported for GPU ...` neste mobile: o
@@ -189,8 +193,20 @@ ujust g15-power release    # encerra a guarda
 
 O `check` é o que o harness de benchmark deve chamar antes de cada linha; o
 `hold` mantém a guarda viva durante a janela e registra no journal cada vez que
-alguém tentar derrubar o perfil. Nenhuma unit é habilitada no boot: `hold` é
-`systemctl --user start` e `release` é `stop`.
+alguém tentar derrubar o perfil (perfil de sysfs **antes** do restore, PPD
+observado e os dois provedores). Ele também grava uma linha JSON por restore em
+`${XDG_RUNTIME_DIR}/g15-power/restores.jsonl`
+(`{"ts","epoch","profile","pp0","ppd"}`), para uma linha de benchmark contar
+restores dentro da própria janela sem parsear o journal. Nenhuma unit é
+habilitada no boot: `hold` é `systemctl --user start` e `release` é `stop`.
+
+**Sobre o `nvidia-smi -pl` (medido).** O shim que remapeia o índice de política
+`0x01` para `0x08` escreve de fato, mas a aplicação é **assíncrona**: descer de
+115 W para 100 W apareceu em ~1 s, enquanto voltar de 100 W para 115 W levou
+dezenas de segundos e o `nvidia-smi` já havia impresso "All done" e lido 100 W
+logo depois. Qualquer ferramenta que use `-pl` precisa **polling do
+`enforced.power.limit`**, não confiar no retorno do comando. Isso reforça a
+escolha do perfil como alavanca: é o que o EC aplica de forma determinística.
 
 **Detecção rápida.**
 

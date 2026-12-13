@@ -31,8 +31,9 @@ NVIDIA_SMI="${G15_POWER_NVIDIA_SMI:-nvidia-smi}"
 BUSCTL="${G15_POWER_BUSCTL:-busctl}"
 TUNED_ADM="${G15_POWER_TUNED_ADM:-tuned-adm}"
 FLOOR="${G15_POWER_FLOOR:-110}"
-INTERVAL="${G15_POWER_INTERVAL:-2}"
+INTERVAL="${G15_POWER_INTERVAL:-1}"
 MAX_ITER="${G15_POWER_MAX_ITERATIONS:-0}"
+STATE_DIR="${G15_POWER_STATE_DIR:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/g15-power}"
 PPD=(--system net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile)
 
 ppd_get() { "$BUSCTL" get-property "${PPD[@]}" 2>/dev/null | sed 's/^s "//; s/"$//'; }
@@ -40,6 +41,17 @@ ppd_set() { "$BUSCTL" set-property "${PPD[@]}" s "$1" >/dev/null 2>&1; }
 profile1() { cat "$PP1/profile" 2>/dev/null; }
 profile0() { cat "$PP0/profile" 2>/dev/null; }
 tuned_get() { "$TUNED_ADM" active 2>/dev/null | sed 's/^Current active profile: //'; }
+
+# Durable evidence for the benchmark side: one JSON line per restore, in the
+# user runtime dir, so a line can count restores inside its own window without
+# parsing the journal. Best-effort; never let it break the guard.
+record_restore() {
+	local profile="$1" ppd="$2" pp0="$3"
+	mkdir -p "$STATE_DIR" 2>/dev/null || true
+	printf '{"ts":"%s","epoch":%s,"profile":"%s","pp0":"%s","ppd":"%s"}\n' \
+		"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" "$(date +%s)" \
+		"$profile" "$pp0" "$ppd" >>"$STATE_DIR/restores.jsonl" 2>/dev/null || true
+}
 
 # Enforced limit in watts, empty when nvidia-smi cannot answer.
 limit_w() {
@@ -130,17 +142,25 @@ cmd_restore() {
 
 # Hold the profile for the duration of a benchmark window: any quiet/cool (or a
 # PPD power-saver) is pulled back to performance, and a limit that stays capped
-# with a healthy profile is reported (that would be a different fault).
+# with a healthy profile is reported (that would be a different fault). Both
+# platform-profile devices are read: writing platform-profile-0 low-power alone
+# also drives platform-profile-1 to cool (measured 2026-12-13), so a writer that
+# targets either one is caught even if the other lags.
 cmd_guard() {
-	local i=0 w p1 ppd_before last_note=""
+	local i=0 w p0 p1 ppd_before last_note=""
 	echo "g15-power guard: holding platform_profile=performance (interval ${INTERVAL}s, floor ${FLOOR} W)"
 	while :; do
 		i=$((i + 1))
 		p1="$(profile1)"
+		p0="$(profile0)"
 		ppd_before="$(ppd_get)"
-		if is_capped_profile "$p1" || [[ "$ppd_before" == "power-saver" ]]; then
-			ppd_set performance
-			echo "restored: profile=${p1:-?} ppd=${ppd_before:-?} -> performance"
+		if is_capped_profile "$p1" || is_capped_profile "$p0" || [[ "$ppd_before" == "power-saver" ]]; then
+			if ppd_set performance; then
+				record_restore "$p1" "$ppd_before" "$p0"
+				echo "restored: profile=${p1:-?}/${p0:-?} ppd=${ppd_before:-?} -> performance"
+			else
+				echo "warning: capped profile (${p1:-?}/${p0:-?}, ppd=${ppd_before:-?}) but power profile could not be set" >&2
+			fi
 		fi
 		if ((i % 5 == 0)); then
 			if w="$(limit_w)" && ! healthy; then

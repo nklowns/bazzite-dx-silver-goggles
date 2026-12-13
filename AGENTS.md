@@ -479,16 +479,20 @@ KDE widget does (verified: `busctl --system set-property … ActiveProfile s per
   rather than the sysfs node on purpose: two writers is what produced the permanent max-fan bug,
   and the daemon wins the next event.
 - **`ujust g15-power [status|check|restore|hold|release]`** — the dGPU limit is not a separate
-  knob: `platform-profile-1` (`dell-pc`) *is* the TGP mode. Measured 2026-12-13, idle on AC:
-  `performance`/`balanced` keep `Current Power Limit` at **115 W**, while `quiet`/`cool` (what
-  `tuned-ppd` applies for the PPD `power-saver` profile, and which also mirrors into
-  `platform-profile-0` as `quiet`/`low-power`) cap it at **45 W**, cutting decode 3–4×. So a
-  "mystery 45 W clamp" with `Requested`/`Default` still at 115 W is a power-profile regression, not
-  an EC brake: `ujust g15-power check` gates a benchmark (exit 1 with the cause) and
-  `ujust g15-power hold` starts an on-demand user guard that pulls any `quiet`/`cool`/
-  `power-saver` back to `performance` for the duration. `nvidia-smi -pl` is **not** the lever on
-  this mobile GPU (NVML sends desktop policy index `0x01`, unmapped by GSP-RM), and `-pm 1` does
-  not help. Capability, measurements and the symptom index: `docs/GPU-FINDINGS.md` G-003.
+  knob: `platform-profile-1` (`dell-pc`) *is* the TGP mode, and it is **bidirectionally coupled**
+  to `platform-profile-0` (`alienware-wmi`) — writing either one moves the other. Measured
+  2026-12-13, idle on AC: `performance`/`balanced`/`balanced-performance`/`custom` keep
+  `Current Power Limit` at **115 W**, while any `low-power`/`quiet`/`cool` in either provider
+  (what `tuned-ppd` applies for the PPD `power-saver` profile) caps it at **45 W**, cutting decode
+  3–4×. So a "mystery 45 W clamp" with `Requested`/`Default` still at 115 W is a power-profile
+  regression, not an EC brake: `ujust g15-power check` gates a benchmark (exit 1 with the cause)
+  and `ujust g15-power hold` starts an on-demand user guard that pulls any `quiet`/`cool`/
+  `power-saver` back to `performance` for the duration, logging the pre-restore profiles to the
+  journal and to `${XDG_RUNTIME_DIR}/g15-power/restores.jsonl`. `nvidia-smi -pl` is **not** the
+  lever on this mobile GPU (NVML sends desktop policy index `0x01`, unmapped by GSP-RM), and `-pm
+  1` does not help; the shim that remaps to `0x08` writes asynchronously (verified: raise back to
+  115 W lagged tens of seconds after "All done"), so it needs polling. Capability, measurements
+  and the symptom index: `docs/GPU-FINDINGS.md` G-003.
 
 Both stay away from `fanN_boost` writes, which *would* need root — the profile switch already
 delivers `boost=100`, which is the whole measured win.
