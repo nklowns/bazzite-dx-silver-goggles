@@ -181,7 +181,8 @@ if [[ ! -f "$TRAWL_DIR/trawl.env.example" ]]; then
 # Copy to trawl.env to apply custom egress pools or Whisper STT audio solver.
 
 # Upstream proxy pool for Tier 3 challenge solving (comma-separated or single URL)
-# PROXY_URL=http://user:pass@proxy.example.com:8080
+# To isolate Trawl Tier 3 traffic via the opt-in Cloudflare WARP egress (or run: ujust mesh trawl-warp on):
+# PROXY_URL=socks5h://warp:1080
 
 # Upstream residential proxy pool for Tier 4 escalation
 # RESIDENTIAL_PROXY_URL=socks5://user:pass@residential.example.com:1080

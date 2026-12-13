@@ -478,3 +478,73 @@ engines:
     content_xpath: "./dd"
     disabled: false
     timeout: 8.0
+
+  # ==========================================
+  # SHADOW FALLBACK ENGINES (não entram nas abas/buscas padrão;
+  # acionados explicitamente via `-e` ou failover automático do `engine_circuit`)
+  # ==========================================
+  # WARP shadows (SOCKS5: preserva TLS fingerprint do curl_cffi, troca IP/BGP)
+  - name: duckduckgo warp
+    engine: duckduckgo
+    shortcut: wddg
+    categories: [warp_fallback]
+    network: warp
+    disabled: false
+    timeout: 8.0
+
+  - name: google cse warp
+    engine: google_cse
+    shortcut: wgcse
+    categories: [warp_fallback]
+    network: warp
+    disabled: false
+    timeout: 8.0
+
+  - name: naver warp
+    engine: naver
+    shortcut: wnaver
+    categories: [warp_fallback]
+    network: warp
+    disabled: false
+    timeout: 8.0
+
+  - name: v2ex warp
+    engine: json_engine
+    shortcut: wv2ex
+    categories: [warp_fallback]
+    network: warp
+    paging: false
+    search_url: "https://www.sov2ex.com/api/search?q={query}&size=10"
+    results_query: hits
+    url_query: _source/id
+    url_prefix: "https://www.v2ex.com/t/"
+    title_query: _source/title
+    content_query: _source/content
+    disabled: false
+    timeout: 8.0
+
+  # Trawl shadows (wreq + escalação Tier 2/3 para WAF/Turnstile; 0ms em buscas normais)
+  - name: stackoverflow trawl
+    engine: stackexchange
+    api_site: stackoverflow
+    shortcut: tso
+    categories: [trawl_fallback]
+    network: trawl
+    disabled: false
+    timeout: 15.0
+
+  - name: arch linux wiki trawl
+    engine: archlinux
+    shortcut: talw
+    categories: [trawl_fallback]
+    network: trawl
+    disabled: false
+    timeout: 15.0
+
+  - name: duckduckgo trawl
+    engine: duckduckgo
+    shortcut: tddg
+    categories: [trawl_fallback]
+    network: trawl
+    disabled: false
+    timeout: 15.0

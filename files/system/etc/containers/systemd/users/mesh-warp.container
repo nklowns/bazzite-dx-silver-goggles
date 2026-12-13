@@ -36,5 +36,9 @@ PublishPort=127.0.0.1:40000:1080
 Volume=/var/srv/warp:/var/lib/cloudflare-warp:Z
 
 [Service]
-Restart=on-failure
+# On-demand auto-sleep after 30 minutes to keep idle RAM at zero.
+# Restart=no ensures RuntimeMaxSec stops cleanly without restarting in a loop;
+# mesh-search wakes mesh-warp.service automatically (~2s) on the next failover.
+RuntimeMaxSec=1800
+Restart=no
 TimeoutStartSec=120

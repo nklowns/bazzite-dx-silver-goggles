@@ -127,6 +127,110 @@ mesh ACTION="" *ARGS:
         test_engine "opennet" "linux"
         echo "-----------------------------------------------------------------"
         ;;
+    canary-warp)
+        SEARXNG_URL="http://127.0.0.1:61387"
+        if ! curl -sf "$SEARXNG_URL/healthz" >/dev/null 2>&1; then
+            echo "❌ SearXNG não responde em $SEARXNG_URL. Rode 'ujust mesh up searxng'." >&2
+            exit 1
+        fi
+        if ! systemctl --user is-active --quiet mesh-warp.service; then
+            echo "⏳ Subindo mesh-warp.service sob demanda para o A/B..."
+            systemctl --user start mesh-warp.service
+            for _ in $(seq 1 12); do
+                ss -tlnH "src 127.0.0.1 sport = :40000" 2>/dev/null | grep -q . && break
+                sleep 0.5
+            done
+        fi
+        echo "=== ⚖️  A/B CANARY: DIRETO vs WARP (e Trawl shadow) ==="
+        printf "%-18s | %-22s | %-22s\n" "ALVO" "DIRETO" "WARP / SHADOW"
+        echo "---------------------------------------------------------------------"
+        probe_sx() {
+            local eng="$1" q="$2" t0 t1 ms resp cnt unresp
+            t0="$(date +%s%3N)"
+            resp="$(curl -s -m 14 -G "$SEARXNG_URL/search" --data-urlencode "q=${q}" -d "format=json" -d "engines=${eng}" 2>/dev/null || echo "{}")"
+            t1="$(date +%s%3N)"
+            ms=$((t1 - t0))
+            cnt="$(jq -r '((.results // []) | length) + ((.infoboxes // []) | length)' <<<"$resp" 2>/dev/null || echo "0")"
+            unresp="$(jq -r 'if .unresponsive_engines then (.unresponsive_engines | map(.[0]) | join(",")) else "" end' <<<"$resp" 2>/dev/null || echo "")"
+            if [[ "$cnt" -gt 0 ]]; then
+                printf "OK (%2d, %4dms)" "$cnt" "$ms"
+            elif [[ -n "$unresp" ]]; then
+                printf "ERR (%4dms)" "$ms"
+            else
+                printf "0res (%4dms)" "$ms"
+            fi
+        }
+        compare_pair() {
+            local label="$1" direct_eng="$2" shadow_eng="$3" query="${4:-linux kernel}"
+            local r_dir r_sh
+            r_dir="$(probe_sx "$direct_eng" "$query")"
+            r_sh="$(probe_sx "$shadow_eng" "$query")"
+            printf "%-18s | %-22s | %-22s\n" "$label" "$r_dir" "$r_sh"
+        }
+        compare_pair "duckduckgo" "duckduckgo" "duckduckgo warp" "linux kernel"
+        compare_pair "duckduckgo (trawl)" "duckduckgo" "duckduckgo trawl" "linux kernel"
+        compare_pair "google cse" "google cse" "google cse warp" "linux kernel"
+        compare_pair "naver" "naver" "naver warp" "로컬 LLM"
+        compare_pair "v2ex" "v2ex" "v2ex warp" "LLM"
+        compare_pair "stackoverflow" "stackoverflow" "stackoverflow trawl" "python asyncio"
+        # Direct vs WARP probe on Reddit Pullpush API
+        t0="$(date +%s%3N)"; code_d="$(curl -s -o /dev/null -w '%{http_code}' -m 8 'https://api.pullpush.io/reddit/search/submission/?q=linux&size=1' || echo 000)"; ms_d=$(($(date +%s%3N) - t0))
+        t0="$(date +%s%3N)"; code_w="$(curl -s -o /dev/null -w '%{http_code}' -m 8 --socks5-hostname 127.0.0.1:40000 'https://api.pullpush.io/reddit/search/submission/?q=linux&size=1' || echo 000)"; ms_w=$(($(date +%s%3N) - t0))
+        printf "%-18s | HTTP %-3s (%4dms)      | HTTP %-3s (%4dms)\n" "pullpush.io" "$code_d" "$ms_d" "$code_w" "$ms_w"
+        echo "---------------------------------------------------------------------"
+        ;;
+    warp-rotate)
+        if ! systemctl --user is-active --quiet mesh-warp.service; then
+            systemctl --user start mesh-warp.service
+            for _ in $(seq 1 12); do
+                ss -tlnH "src 127.0.0.1 sport = :40000" 2>/dev/null | grep -q . && break
+                sleep 0.5
+            done
+        fi
+        before="$(curl -s -m 8 --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep -E '^(ip|warp|colo)=' | tr '\n' ' ' || true)"
+        podman exec mesh_warp warp-cli --accept-tos disconnect >/dev/null 2>&1 || true
+        sleep 1
+        podman exec mesh_warp warp-cli --accept-tos connect >/dev/null 2>&1 || true
+        sleep 2
+        after="$(curl -s -m 8 --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep -E '^(ip|warp|colo)=' | tr '\n' ' ' || true)"
+        echo "WARP antes : ${before:-indisponível}"
+        echo "WARP depois: ${after:-indisponível}"
+        ;;
+    trawl-warp)
+        TRAWL_ENV="/var/srv/trawl/trawl.env"
+        MODE="${TARGET:-status}"
+        case "$MODE" in
+            on)
+                mkdir -p /var/srv/trawl
+                touch "$TRAWL_ENV"
+                grep -vE '^PROXY_URL=' "$TRAWL_ENV" > "${TRAWL_ENV}.tmp" || true
+                echo "PROXY_URL=socks5h://warp:1080" >> "${TRAWL_ENV}.tmp"
+                cat "${TRAWL_ENV}.tmp" > "$TRAWL_ENV" && rm -f "${TRAWL_ENV}.tmp"
+                systemctl --user start mesh-warp.service
+                systemctl --user restart mesh-trawl.service
+                echo "✅ Trawl Tier 3 isolado via WARP (PROXY_URL=socks5h://warp:1080)."
+                ;;
+            off)
+                if [[ -f "$TRAWL_ENV" ]]; then
+                    grep -vE '^PROXY_URL=socks5h://warp:1080$' "$TRAWL_ENV" > "${TRAWL_ENV}.tmp" || true
+                    cat "${TRAWL_ENV}.tmp" > "$TRAWL_ENV" && rm -f "${TRAWL_ENV}.tmp"
+                fi
+                systemctl --user restart mesh-trawl.service
+                echo "✅ Trawl voltou ao egress direto (rollback concluído)."
+                ;;
+            status)
+                if [[ -f "$TRAWL_ENV" ]] && grep -q '^PROXY_URL=socks5h://warp:1080$' "$TRAWL_ENV"; then
+                    echo "trawl-warp: ON (PROXY_URL=socks5h://warp:1080)"
+                else
+                    echo "trawl-warp: OFF (egress direto)"
+                fi
+                ;;
+            *)
+                echo "Uso: ujust mesh trawl-warp <on|off|status>" >&2
+                exit 2
+                ;;
+        esac
+        ;;
     cdp-matrix)
         echo "=== 🌐 BROWSER AUTOMATION CDP MATRIX ==="
         check_port() {
@@ -143,7 +247,7 @@ mesh ACTION="" *ARGS:
         check_port "Lightpanda" 9225 "In-Memory Zig Headless (zero profile)"
         ;;
     help | -h | --help)
-        echo "Uso: ujust mesh <status|up [svc]|down [svc]|restart [svc]|logs <svc>|remote <on|off|status> [svc]|boot <on|off|status> <svc>|prefetch [svc]|canary|recoll-index|vane-llama-sync|cdp-matrix>"
+        echo "Uso: ujust mesh <status|up [svc]|down [svc]|restart [svc]|logs <svc>|remote <on|off|status> [svc]|boot <on|off|status> <svc>|prefetch [svc]|canary|canary-warp|warp-rotate|trawl-warp <on|off|status>|recoll-index|vane-llama-sync|cdp-matrix>"
         ;;
     *)
         echo "❌ Ação desconhecida para mesh: '$OPT'" >&2
