@@ -187,14 +187,16 @@ deixa a sessão local trocá-lo, igual ao `g15-boost`. A imagem passa a trazer:
 ujust g15-power status     # limite, perfis e veredito (exit 1 se capado)
 ujust g15-power check      # gate de benchmark: exit 0 em >= 110 W, exit 1 com a causa
 ujust g15-power restore    # volta o PPD para performance e espera o limite subir
-ujust g15-power hold bench # lease por dono; segura performance na janela
+ujust g15-power hold bench "planner+fetch" # lease JSON por dono na janela
 ujust g15-power release bench  # remove só o seu lease; a unit para quando não sobra nenhum
 ujust g15-power release --force # limpeza de lease órfão
 ```
 
 O `check` é o que o harness de benchmark deve chamar antes de cada linha; o
-`hold <nome>` é **lease por dono** (um `release` de outro agente não derruba a
-sua guarda) e mantém a guarda viva durante a janela e registra no journal cada vez que
+`hold <nome> [nota]` é **lease por dono** (um `release` de outro agente não
+derruba a sua guarda) e mantém a guarda viva durante a janela; o lease fica em
+`${XDG_RUNTIME_DIR}/g15-power/leases/<nome>.json` com
+`{owner,pid,comm,since,note}` e o `status` lista os holders e registra no journal cada vez que
 alguém tentar derrubar o perfil (perfil de sysfs **antes** do restore, PPD
 observado e os dois provedores). Ele também grava uma linha JSON por restore em
 `${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/g15-power/restores.jsonl`

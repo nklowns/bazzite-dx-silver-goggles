@@ -80,6 +80,7 @@ run_g15() {
 	local rc=0
 	local -a args=("${arg:-status}")
 	[[ -n "${arg2:-}" ]] && args+=("$arg2")
+	[[ -n "${arg3:-}" ]] && args+=("$arg3")
 	out="$(env PATH="${mock_bin}:${PATH}" \
 		G15_POWER_SYSFS="$tmp/sysfs" \
 		G15_POWER_INTERVAL=0.1 \
@@ -113,6 +114,7 @@ expect() {
 	local rc=0
 	arg="${1:-status}"
 	arg2="${2:-}"
+	arg3="${3:-}"
 	run_g15 >/dev/null 2>&1 || rc=$?
 	if [[ "$rc" -ne "$want_rc" ]]; then
 		printf '  [FAIL] %s (exit %s, want %s)\n' "$name" "$rc" "$want_rc" >&2
@@ -224,12 +226,21 @@ expect "unreadable limit is not healthy" 1 "CAPPED" status
 rm -rf "$tmp/state" "$tmp/systemctl.log"
 mkdir -p "$tmp/state"
 expect "hold owns a lease" 0 "hold: bench" hold bench
-if [[ -f "$tmp/state/holders/bench" ]]; then
+if [[ -f "$tmp/state/leases/bench.json" ]]; then
 	pass_test "lease file exists for bench"
 else
 	fail_test "lease file exists for bench"
 fi
-expect "second hold coexists" 0 "holders: bench other" hold other
+expect "hold carries a note" 0 "hold: bench" hold bench planner+fetch
+if grep -q '"owner":"bench"' "$tmp/state/leases/bench.json" &&
+	grep -q '"note":"planner+fetch"' "$tmp/state/leases/bench.json"; then
+	pass_test "lease records owner and note"
+else
+	fail_test "lease records owner and note"
+fi
+expect "second hold coexists" 0 "leases: bench other" hold other
+printf '115.00\n' >"$tmp/limit"
+expect "status lists the leases" 0 '"owner":"other"' status
 expect "release one keeps the other" 0 "still held by: other" release bench
 if grep -q -- '--user stop' "$tmp/systemctl.log"; then
 	fail_test "release of one hold does not stop the unit"

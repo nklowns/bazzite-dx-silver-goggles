@@ -35,7 +35,7 @@ INTERVAL="${G15_POWER_INTERVAL:-1}"
 MAX_ITER="${G15_POWER_MAX_ITERATIONS:-0}"
 STATE_DIR="${G15_POWER_STATE_DIR:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/g15-power}"
 SYSTEMCTL="${G15_POWER_SYSTEMCTL:-systemctl}"
-HOLDERS_DIR="$STATE_DIR/holders"
+LEASES_DIR="$STATE_DIR/leases"
 PPD=(--system net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile)
 
 # tuned-ppd can be busy applying a profile and hold the reply for its own
@@ -100,6 +100,15 @@ cmd_status() {
 		return 2
 	fi
 	describe
+	if compgen -G "$LEASES_DIR/*.json" >/dev/null; then
+		echo "leases:"
+		local f
+		for f in "$LEASES_DIR"/*.json; do
+			printf '  %s\n' "$(cat "$f")"
+		done
+	else
+		echo "leases:     none"
+	fi
 	if healthy; then
 		echo "verdict:    OK — tensor cores at the 115 W budget"
 		return 0
@@ -190,8 +199,8 @@ cmd_guard() {
 
 holders_list() {
 	local f out=()
-	for f in "$HOLDERS_DIR"/*; do
-		[[ -e "$f" ]] && out+=("$(basename "$f")")
+	for f in "$LEASES_DIR"/*.json; do
+		[[ -e "$f" ]] && out+=("$(basename "$f" .json)")
 	done
 	printf '%s' "${out[*]}"
 }
@@ -202,32 +211,38 @@ holders_list() {
 # the unit stops only when the last lease is gone. `release --force` is the
 # escape hatch for a stale lease.
 cmd_hold() {
-	local name="${1:-${USER:-$(id -un)}}"
+	local name="${1:-${USER:-$(id -un)}}" note="${2:-}" comm since
 	[[ "$name" =~ ^[A-Za-z0-9._@-]+$ ]] || {
 		echo "invalid holder name: $name" >&2
 		return 2
 	}
-	mkdir -p "$HOLDERS_DIR" || return 1
-	: >"$HOLDERS_DIR/$name"
+	# The note lands in a JSON file a benchmark may read; keep it to characters
+	# that cannot break the document.
+	note="$(printf '%s' "$note" | tr -cd 'A-Za-z0-9 ._+:/,-')"
+	comm="$(ps -o comm= -p "$PPID" 2>/dev/null | tr -d ' ')"
+	since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	mkdir -p "$LEASES_DIR" || return 1
+	printf '{"owner":"%s","pid":%s,"comm":"%s","since":"%s","note":"%s"}\n' \
+		"$name" "$PPID" "${comm:-unknown}" "$since" "$note" >"$LEASES_DIR/$name.json"
 	if ! "$SYSTEMCTL" --user start g15-power-hold.service; then
-		rm -f "$HOLDERS_DIR/$name"
+		rm -f "$LEASES_DIR/$name.json"
 		echo "could not start g15-power-hold.service" >&2
 		return 1
 	fi
-	echo "hold: $name (holders: $(holders_list))"
+	echo "hold: $name (leases: $(holders_list))"
 }
 
 cmd_release() {
 	local name="${1:-}"
 	if [[ "$name" == "--force" ]]; then
 		"$SYSTEMCTL" --user stop g15-power-hold.service 2>/dev/null || true
-		rm -rf "$HOLDERS_DIR"
+		rm -rf "$LEASES_DIR"
 		echo "released all holds; guard stopped"
 		return 0
 	fi
-	if [[ ! -d "$HOLDERS_DIR" ]] || ! compgen -G "$HOLDERS_DIR/*" >/dev/null; then
+	if [[ ! -d "$LEASES_DIR" ]] || ! compgen -G "$LEASES_DIR/*.json" >/dev/null; then
 		"$SYSTEMCTL" --user stop g15-power-hold.service 2>/dev/null || true
-		rm -rf "$HOLDERS_DIR"
+		rm -rf "$LEASES_DIR"
 		echo "released (no leases); guard stopped if it was running"
 		return 0
 	fi
@@ -236,16 +251,16 @@ cmd_release() {
 		echo "release <name> to drop only yours, or --force to stop all" >&2
 		return 1
 	fi
-	if [[ ! -e "$HOLDERS_DIR/$name" ]]; then
+	if [[ ! -e "$LEASES_DIR/$name.json" ]]; then
 		echo "no lease for '$name'; held by: $(holders_list)" >&2
 		return 1
 	fi
-	rm -f "$HOLDERS_DIR/$name"
-	if compgen -G "$HOLDERS_DIR/*" >/dev/null; then
+	rm -f "$LEASES_DIR/$name.json"
+	if compgen -G "$LEASES_DIR/*.json" >/dev/null; then
 		echo "release: $name (still held by: $(holders_list))"
 		return 0
 	fi
-	rmdir "$HOLDERS_DIR" 2>/dev/null || true
+	rmdir "$LEASES_DIR" 2>/dev/null || true
 	"$SYSTEMCTL" --user stop g15-power-hold.service 2>/dev/null || true
 	echo "release: $name; no holders left, guard stopped"
 }
@@ -258,7 +273,7 @@ usage: g15-power [status|check|restore|guard]
   check    one-line bench gate: exit 0 at >= 110 W, exit 1 with the cause when capped
   restore  set the PPD profile back to performance and wait for the limit to recover
   guard    hold performance in the foreground (poll every 1 s, log every restore)
-  hold [name]      take a named hold and start the guard (default: $USER)
+  hold [name] [note]  take a named hold (JSON lease under $STATE_DIR/leases) and start the guard
   release [name]   drop only your hold; the guard stops when none remain
   release --force  stop the guard and clear every hold (stale-lease cleanup)
 EOF
@@ -270,7 +285,7 @@ status) cmd_status ;;
 check) cmd_check ;;
 restore) cmd_restore ;;
 guard) cmd_guard ;;
-hold) cmd_hold "${2:-}" ;;
+hold) cmd_hold "${2:-}" "${3:-}" ;;
 release) cmd_release "${2:-}" ;;
 -h | --help | help) usage ;;
 *) usage ;;
