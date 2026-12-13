@@ -200,6 +200,12 @@ observado e os dois provedores). Ele também grava uma linha JSON por restore em
 restores dentro da própria janela sem parsear o journal. Nenhuma unit é
 habilitada no boot: `hold` é `systemctl --user start` e `release` é `stop`.
 
+**Latência do modo térmico (medida).** A troca de perfil leva **0,7–1,3 s**
+para aparecer no `Current Power Limit` (2026-12-13, GPU ociosa: `performance` →
+`power-saver` em 1,32 s; `power-saver` → `performance` em 0,74 s). A guarda de
+1 s expõe no máximo ~2,3 s; por isso o gate de bench é o `check` antes da linha,
+e o `restore` só retorna depois de reler o limite, não depois de um sleep fixo.
+
 **Hold do PPD não substitui a guarda (testado).** `HoldProfile` do
 `net.hadess.PowerProfiles` não segura contra um `Set` direto: o spec do PPD
 cancela o hold quando o `ActiveProfile` muda "pelo usuário", e um cliente
