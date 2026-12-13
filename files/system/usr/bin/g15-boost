@@ -31,8 +31,10 @@ if [[ $# -eq 0 ]]; then
 	exit 64
 fi
 
-get_profile() { busctl get-property "${PPD_ARGS[@]}" 2>/dev/null | sed 's/^s "//; s/"$//'; }
-set_profile() { busctl set-property "${PPD_ARGS[@]}" s "$1" >/dev/null 2>&1; }
+# Bound both calls: tuned-ppd can hold a reply while it applies a profile, and a
+# wrapper that blocks there never launches the game.
+get_profile() { busctl --timeout=5 get-property "${PPD_ARGS[@]}" 2>/dev/null | sed 's/^s "//; s/"$//'; }
+set_profile() { busctl --timeout=5 set-property "${PPD_ARGS[@]}" s "$1" >/dev/null 2>&1; }
 
 PREVIOUS=$(get_profile)
 if [[ -z "$PREVIOUS" ]]; then
@@ -52,6 +54,7 @@ fi
 restore() {
 	local rc=$?
 	trap - EXIT INT TERM HUP
+	[[ -n "${guard_pid:-}" ]] && kill "$guard_pid" 2>/dev/null
 	[[ "$(get_profile)" == "$PREVIOUS" ]] || set_profile "$PREVIOUS"
 	exit "$rc"
 }
@@ -61,10 +64,28 @@ if [[ -x /usr/bin/ai-vram-purge ]]; then
 	/usr/bin/ai-vram-purge || true
 fi
 
+profile_ok=0
 if set_profile "$TARGET"; then
 	echo "g15-boost: profile $PREVIOUS -> $TARGET for the duration of: $1" >&2
+	profile_ok=1
 else
 	echo "g15-boost: could not set profile $TARGET (staying on $PREVIOUS)" >&2
+fi
+
+# Setting the profile once is not enough: anything that moves it mid-run (a
+# stray PPD switch, a desktop event) drops the GPU to its base thermal mode and
+# the game loses most of its power budget. Hold it for the child's lifetime with
+# the same guard the benchmark windows use. Opt out with G15_BOOST_GUARD=0.
+guard_pid=""
+if ((profile_ok)) && [[ "${G15_BOOST_GUARD:-1}" != "0" ]]; then
+	gp="${G15_POWER_BIN:-/usr/bin/g15-power}"
+	[[ -x "$gp" ]] || gp="$(cd -P -- "$(dirname -- "$0")" && pwd -P)/g15-power"
+	if [[ -x "$gp" ]]; then
+		"$gp" guard &
+		guard_pid=$!
+	else
+		echo "g15-boost: g15-power not found; profile is not held during the command" >&2
+	fi
 fi
 
 "$@"

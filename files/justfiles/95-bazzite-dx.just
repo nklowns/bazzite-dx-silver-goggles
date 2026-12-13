@@ -62,7 +62,20 @@ dx ACTION="" *ARGS:
             echo "  → detalhe: ujust gpu-unlock status"
             echo "  → overlay ausente após um deploy bootc? bootc grava origin novo e não herda [rpmostree] initramfs-etc"
         fi
-        echo -e "\n6. Boot Media:"
+        echo -e "\n6. dGPU Power (perfil térmico = TGP):"
+        gp=/usr/bin/g15-power
+        [[ -x "$gp" ]] || gp="{{ justfile_directory() }}/../system/usr/bin/g15-power"
+        gp_out="$("$gp" check 2>&1)"
+        gp_rc=$?
+        if [[ "$gp_rc" -eq 0 ]]; then
+            printf '  [ OK ] %s\n' "$gp_out"
+        elif [[ "$gp_rc" -eq 2 ]]; then
+            printf '  [SKIP] %s\n' "$gp_out"
+        else
+            printf '%s\n' "$gp_out" | sed 's/^/  /'
+            echo "  → corrigir: ujust g15-power restore (janela de bench: ujust g15-power hold)"
+        fi
+        echo -e "\n7. Boot Media:"
         boot_pct="$(df --output=pcent /boot 2>/dev/null | tail -1 | tr -dc '0-9' || true)"
         if [[ -n "$boot_pct" && "$boot_pct" -ge 80 ]]; then
             echo "  [WARN] /boot em ${boot_pct}% (o overlay do gpu-unlock pesa ~81M por deployment)"

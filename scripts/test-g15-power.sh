@@ -41,6 +41,7 @@ EOF
 cat >"${mock_bin}/busctl" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
+[[ "${1:-}" == --timeout=* ]] && shift
 if [[ "$1" == "get-property" ]]; then
 	printf 's "%s"\n' "$(cat "$MOCK_PPD_FILE")"
 	exit 0

@@ -200,6 +200,15 @@ observado e os dois provedores). Ele também grava uma linha JSON por restore em
 restores dentro da própria janela sem parsear o journal. Nenhuma unit é
 habilitada no boot: `hold` é `systemctl --user start` e `release` é `stop`.
 
+**Hold do PPD não substitui a guarda (testado).** `HoldProfile` do
+`net.hadess.PowerProfiles` não segura contra um `Set` direto: o spec do PPD
+cancela o hold quando o `ActiveProfile` muda "pelo usuário", e um cliente
+qualquer conta como isso. Medido: hold de `performance` adquirido por um cliente
+persistente, `Set power-saver` em outro cliente → 45 W na hora, hold cancelado.
+Por isso a guarda é polling (`g15-power guard`), não hold. O poll tem timeout de
+2 s no D-Bus: o `tuned-ppd` pode segurar a resposta enquanto aplica um perfil
+(observado: 25 s), e uma guarda que bloqueia ali para de guardar.
+
 **Sobre o `nvidia-smi -pl` (medido).** O shim que remapeia o índice de política
 `0x01` para `0x08` escreve de fato, mas a aplicação é **assíncrona**: descer de
 115 W para 100 W apareceu em ~1 s, enquanto voltar de 100 W para 115 W levou

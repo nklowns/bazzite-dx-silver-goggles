@@ -36,11 +36,15 @@ MAX_ITER="${G15_POWER_MAX_ITERATIONS:-0}"
 STATE_DIR="${G15_POWER_STATE_DIR:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/g15-power}"
 PPD=(--system net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile)
 
-ppd_get() { "$BUSCTL" get-property "${PPD[@]}" 2>/dev/null | sed 's/^s "//; s/"$//'; }
-ppd_set() { "$BUSCTL" set-property "${PPD[@]}" s "$1" >/dev/null 2>&1; }
+# tuned-ppd can be busy applying a profile and hold the reply for its own
+# timeout (observed 25 s). A guard that blocks that long stops guarding, so
+# every D-Bus call is bounded.
+BUSCTL_TIMEOUT="${G15_POWER_BUSCTL_TIMEOUT:-2}"
+ppd_get() { "$BUSCTL" --timeout="$BUSCTL_TIMEOUT" get-property "${PPD[@]}" 2>/dev/null | sed 's/^s "//; s/"$//'; }
+ppd_set() { "$BUSCTL" --timeout="$BUSCTL_TIMEOUT" set-property "${PPD[@]}" s "$1" >/dev/null 2>&1; }
 profile1() { cat "$PP1/profile" 2>/dev/null; }
 profile0() { cat "$PP0/profile" 2>/dev/null; }
-tuned_get() { "$TUNED_ADM" active 2>/dev/null | sed 's/^Current active profile: //'; }
+tuned_get() { timeout 2 "$TUNED_ADM" active 2>/dev/null | sed 's/^Current active profile: //'; }
 
 # Durable evidence for the benchmark side: one JSON line per restore, in the
 # user runtime dir, so a line can count restores inside its own window without

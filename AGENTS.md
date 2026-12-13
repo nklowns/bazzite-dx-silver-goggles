@@ -468,8 +468,9 @@ is on the GPU. Two things ship for it, neither needing root, because `tuned-ppd`
 KDE widget does (verified: `busctl --system set-property … ActiveProfile s performance` flipped
 `fan_boost` to 100 with no password):
 
-- **`/usr/bin/g15-boost <command>`** — sets `performance`, runs the command, restores the previous
-  profile from an `EXIT`/`INT`/`TERM`/`HUP` trap. Meant as a Steam launch option:
+- **`/usr/bin/g15-boost <command>`** — sets `performance`, holds it with `g15-power guard` for the
+  child's lifetime (a mid-run profile switch would drop the GPU to 45 W), runs the command, and
+  restores the previous profile from an `EXIT`/`INT`/`TERM`/`HUP` trap. Meant as a Steam launch option:
   `g15-boost %command%`. Measured limit: bash defers a trap while a foreground child runs, so a
   `SIGTERM` to the wrapper restores only after the child exits (`kill -TERM` at t+5 s of a 30 s
   child kept `performance` until t+30 s) — which is the behaviour you want anyway, since the game
