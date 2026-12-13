@@ -31,7 +31,7 @@ mesh ACTION="" *ARGS:
         if [[ -n "${1:-}" ]]; then
             "$DX_SVC" status "$1"
         else
-            for s in searxng tor i2p recoll vane lightpanda trawl; do
+            for s in searxng tor i2p recoll vane lightpanda trawl warp; do
                 "$DX_SVC" status "$s"
                 echo
             done

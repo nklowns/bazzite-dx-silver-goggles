@@ -74,6 +74,7 @@ short_name() {
 	mesh-tor) echo "tor" ;;
 	mesh-i2pd) echo "i2p" ;;
 	mesh-trawl) echo "trawl" ;;
+	mesh-warp) echo "warp" ;;
 	*) echo "$1" ;;
 	esac
 }
@@ -94,6 +95,7 @@ resolve_unit() {
 	tor | mesh-tor) mapped="mesh-tor" ;;
 	i2p | i2pd | mesh-i2pd) mapped="mesh-i2pd" ;;
 	trawl | mesh-trawl) mapped="mesh-trawl" ;;
+	warp | mesh-warp) mapped="mesh-warp" ;;
 	*) mapped="$raw" ;;
 	esac
 	if [[ -f "$UNIT_DIR/${mapped}.container" ]]; then

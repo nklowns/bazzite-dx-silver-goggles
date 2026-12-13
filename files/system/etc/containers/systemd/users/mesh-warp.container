@@ -1,0 +1,40 @@
+# Cloudflare WARP SOCKS5/HTTP Egress Proxy — Agent Mesh secondary egress (opt-in)
+#
+# Part of the Agent Mesh. Provides an isolated secondary IPv4/IPv6 egress via Cloudflare WARP
+# without requiring a paid proxy or account, useful for splitting burst traffic away from the
+# primary residential IP (e.g. `network: warp` in SearXNG or `PROXY_URL=socks5://warp:1080`
+# in `/var/srv/trawl/trawl.env`).
+#
+# Publishes strictly to loopback (127.0.0.1:40000); internal alias `warp:1080` (SOCKS5 + HTTP).
+#
+# [Install] is omitted on purpose per Boot Impact Policy (zero cold-boot cost).
+# Started strictly on demand via `ujust mesh up warp`.
+
+[Unit]
+Description=Cloudflare WARP Egress Proxy (Agent Mesh, opt-in)
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Container]
+Image=docker.io/caomingjun/warp:latest@sha256:2b76b41a3d46775f6b641d1d7ed0f3e048b52052874b019b4b7cd94825805e6d
+ContainerName=mesh_warp
+Network=project-nomad_default.network
+NetworkAlias=warp
+
+Memory=256M
+AddDevice=/dev/net/tun
+AddCapability=NET_ADMIN
+Sysctl=net.ipv6.conf.all.disable_ipv6=0
+Sysctl=net.ipv4.conf.all.src_valid_mark=1
+
+Environment=WARP_SLEEP=2
+Environment=GOST_ARGS=-L :1080
+
+# Loopback binding per workstation security policy
+PublishPort=127.0.0.1:40000:1080
+
+Volume=/var/srv/warp:/var/lib/cloudflare-warp:Z
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=120

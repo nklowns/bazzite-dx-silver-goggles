@@ -89,6 +89,11 @@ outgoing:
       proxies:
         all://:
           - http://trawl:8192
+    warp:
+      enable_http: true
+      proxies:
+        all://:
+          - socks5h://warp:1080
 
 categories_as_tabs:
   general:

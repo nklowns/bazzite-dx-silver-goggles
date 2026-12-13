@@ -105,6 +105,7 @@ readonly AUDIT_REGISTRY=(
 	"file|/etc/containers/systemd/users/mesh-vane.container|Asset: Vane AI Search Quadlet|Error"
 	"file|/etc/containers/systemd/users/mesh-tor.container|Asset: Tor SOCKS5 Quadlet|Error"
 	"file|/etc/containers/systemd/users/mesh-trawl.container|Asset: Trawl Anti-Captcha Quadlet|Error"
+	"file|/etc/containers/systemd/users/mesh-warp.container|Asset: WARP Secondary Egress Quadlet (opt-in)|Error"
 	"file|/etc/containers/systemd/users/mesh-i2pd.container|Asset: I2P Daemon Quadlet|Error"
 	"file|/etc/containers/systemd/users/mesh-recoll.container|Asset: Recoll Local Workspace Quadlet|Error"
 	"file|/usr/lib/systemd/user/mesh-recoll-index.service|Asset: Recoll Indexer Service|Error"
