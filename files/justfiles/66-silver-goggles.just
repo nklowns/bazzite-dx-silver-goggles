@@ -557,6 +557,29 @@ g15-profile profile="":
     sleep 2
     printf "profile=%s\n" "$(cat "$PROV/profile")"
 
+# Diagnose/hold the dGPU power limit (quiet/cool thermal mode caps it at 45 W)
+[group('hardware')]
+g15-power ACTION="":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    BIN=/usr/bin/g15-power
+    [[ -x "$BIN" ]] || { echo "g15-power not installed (image update pending)." >&2; exit 1; }
+    case "{{ ACTION }}" in
+    "" | status | check | restore)
+        if [[ -n "{{ ACTION }}" ]]; then
+            "$BIN" "{{ ACTION }}"
+        else
+            "$BIN" status
+        fi
+        ;;
+    hold)
+        systemctl --user start g15-power-hold.service
+        systemctl --user --no-pager --lines=0 status g15-power-hold.service || true
+        ;;
+    release) systemctl --user stop g15-power-hold.service ;;
+    *) echo "Uso: ujust g15-power <status|check|restore|hold|release>" >&2; exit 2 ;;
+    esac
+
 # Toggle laptop's built-in keyboard (enable/disable/toggle/status)
 [group('hardware')]
 toggle-keyboard state="toggle":

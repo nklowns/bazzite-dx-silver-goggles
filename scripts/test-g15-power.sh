@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+
+# Hermetic tests for files/system/usr/bin/g15-power.
+#
+# The behaviour being locked down, measured on the G15 5520 on 2026-12-13:
+# platform-profile-1=quiet/cool (what tuned-ppd applies for the PPD
+# `power-saver` profile) caps the dGPU at 45 W, while `performance` and
+# `balanced` keep 115 W. `nvidia-smi -pl` is not the lever on this mobile GPU;
+# the PPD profile is. Every probe is mocked: nothing touches sysfs, D-Bus or the
+# real GPU.
+set -euo pipefail
+
+repo_root="$(cd -P -- "$(dirname -- "$0")/.." && pwd -P)"
+bin="${repo_root}/files/system/usr/bin/g15-power"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+mock_bin="${tmp}/bin"
+sysfs="${tmp}/sysfs/platform-profile-0"
+sysfs1="${tmp}/sysfs/platform-profile-1"
+mkdir -p "$mock_bin" "$sysfs" "$sysfs1"
+printf 'performance\n' >"$sysfs/profile"
+printf 'performance\n' >"$sysfs1/profile"
+printf 'performance\n' >"$tmp/ppd"
+printf '115.00\n' >"$tmp/limit"
+printf 'throughput-performance-bazzite\n' >"$tmp/tuned"
+
+cat >"${mock_bin}/nvidia-smi" <<'EOF'
+#!/usr/bin/env bash
+cat "$MOCK_LIMIT_FILE"
+EOF
+
+cat >"${mock_bin}/tuned-adm" <<'EOF'
+#!/usr/bin/env bash
+printf 'Current active profile: %s\n' "$(cat "$MOCK_TUNED_FILE")"
+EOF
+
+# Mirrors tuned-ppd: setting ActiveProfile also drives the thermal mode, so the
+# fake sysfs and the fake enforced limit follow it exactly as the EC does.
+cat >"${mock_bin}/busctl" <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+if [[ "$1" == "get-property" ]]; then
+	printf 's "%s"\n' "$(cat "$MOCK_PPD_FILE")"
+	exit 0
+fi
+if [[ "$1" == "set-property" ]]; then
+	val="${*: -1}"
+	printf '%s\n' "$val" >"$MOCK_PPD_FILE"
+	case "$val" in
+	power-saver)
+		printf 'quiet\n' >"$MOCK_PP_FILES/profile"
+		printf 'quiet\n' >"$MOCK_PP1_FILES/profile"
+		printf '45.00\n' >"$MOCK_LIMIT_FILE"
+		printf 'powersave-bazzite\n' >"$MOCK_TUNED_FILE"
+		;;
+	performance)
+		printf 'performance\n' >"$MOCK_PP_FILES/profile"
+		printf 'performance\n' >"$MOCK_PP1_FILES/profile"
+		printf '115.00\n' >"$MOCK_LIMIT_FILE"
+		printf 'throughput-performance-bazzite\n' >"$MOCK_TUNED_FILE"
+		;;
+	esac
+	exit 0
+fi
+exit 1
+EOF
+chmod +x "${mock_bin}"/*
+
+run_g15() {
+	local rc=0
+	out="$(env PATH="${mock_bin}:${PATH}" \
+		G15_POWER_SYSFS="$tmp/sysfs" \
+		G15_POWER_INTERVAL=0.1 \
+		G15_POWER_MAX_ITERATIONS="${MOCK_MAX_ITER:-0}" \
+		MOCK_LIMIT_FILE="$tmp/limit" \
+		MOCK_PPD_FILE="$tmp/ppd" \
+		MOCK_TUNED_FILE="$tmp/tuned" \
+		MOCK_PP_FILES="$sysfs" \
+		MOCK_PP1_FILES="$sysfs1" \
+		"$bin" "${arg:-status}" 2>&1)" || rc=$?
+	return $rc
+}
+
+pass=0
+fail=0
+pass_test() {
+	printf '  [PASS] %s\n' "$1"
+	pass=$((pass + 1))
+}
+fail_test() {
+	printf '  [FAIL] %s\n' "$1" >&2
+	fail=$((fail + 1))
+}
+
+expect() {
+	local name="$1" want_rc="$2" want_text="$3"
+	shift 3
+	local rc=0
+	arg="${1:-status}"
+	run_g15 "$@" >/dev/null 2>&1 || rc=$?
+	if [[ "$rc" -ne "$want_rc" ]]; then
+		printf '  [FAIL] %s (exit %s, want %s)\n' "$name" "$rc" "$want_rc" >&2
+		printf '%s\n' "$out" | sed 's/^/      /' >&2
+		fail=$((fail + 1))
+		return
+	fi
+	if [[ -n "$want_text" ]] && ! grep -qF -- "$want_text" <<<"$out"; then
+		printf '  [FAIL] %s (missing %q)\n' "$name" "$want_text" >&2
+		printf '%s\n' "$out" | sed 's/^/      /' >&2
+		fail=$((fail + 1))
+		return
+	fi
+	printf '  [PASS] %s\n' "$name"
+	pass=$((pass + 1))
+}
+
+reset_state() {
+	printf 'performance\n' >"$sysfs/profile"
+	printf 'performance\n' >"$sysfs1/profile"
+	printf 'performance\n' >"$tmp/ppd"
+	printf '115.00\n' >"$tmp/limit"
+	printf 'throughput-performance-bazzite\n' >"$tmp/tuned"
+}
+
+echo "Running hermetic g15-power tests..."
+
+reset_state
+expect "status healthy exits 0" 0 "OK — tensor cores" status
+
+reset_state
+printf 'quiet\n' >"$sysfs/profile"
+printf 'quiet\n' >"$sysfs1/profile"
+printf 'power-saver\n' >"$tmp/ppd"
+printf '45.00\n' >"$tmp/limit"
+printf 'powersave-bazzite\n' >"$tmp/tuned"
+expect "status capped exits 1" 1 "CAPPED" status
+expect "check capped names the thermal path" 1 "thermal profile quiet/cool" check
+expect "check capped points at restore" 1 "g15-power restore" check
+
+reset_state
+printf 'quiet\n' >"$sysfs1/profile"
+printf '45.00\n' >"$tmp/limit"
+expect "restore returns 115 W" 0 "115.00 W" restore
+if [[ "$(cat "$tmp/ppd")" == performance ]]; then
+	pass_test "restore sets PPD performance"
+else
+	fail_test "restore sets PPD performance"
+fi
+
+reset_state
+printf 'quiet\n' >"$sysfs/profile"
+printf 'quiet\n' >"$sysfs1/profile"
+printf 'power-saver\n' >"$tmp/ppd"
+printf '45.00\n' >"$tmp/limit"
+MOCK_MAX_ITER=2 expect "guard restores a capped profile" 0 "restored:" guard
+if [[ "$(cat "$tmp/ppd")" == performance ]]; then
+	pass_test "guard leaves PPD performance"
+else
+	fail_test "guard leaves PPD performance"
+fi
+if [[ "$(cat "$tmp/limit")" == "115.00" ]]; then
+	pass_test "guard leaves the limit at 115 W"
+else
+	fail_test "guard leaves the limit at 115 W"
+fi
+
+# A quiet sysfs profile with PPD still on performance is a different origin than
+# PPD power-saver; the log line must report what it actually saw, not assume.
+reset_state
+printf 'quiet\n' >"$sysfs1/profile"
+printf 'performance\n' >"$tmp/ppd"
+printf '45.00\n' >"$tmp/limit"
+MOCK_MAX_ITER=2 expect "guard reports the PPD it saw" 0 "ppd=performance" guard
+
+reset_state
+printf '[N/A]\n' >"$tmp/limit"
+expect "unreadable limit is not healthy" 1 "CAPPED" status
+
+printf '\n%d passed, %d failed\n' "$pass" "$fail"
+((fail == 0)) || exit 1

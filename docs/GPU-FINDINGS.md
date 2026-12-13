@@ -37,6 +37,7 @@ qualquer coisa que derrube a dGPU leva o HDMI junto, sem tocar no painel interno
 |---|---|---|---|
 | [G-001](#g-001) | `nvUpdateFlipEvoHwState` NULL deref no shutdown → tela preta e host travado | 🔴 Alta | 🔬 Aberto (mitigação conhecida) |
 | [G-002](#g-002) | `NV_ERR_RESET_REQUIRED` derruba o HDMI e só sai com ciclo completo de energia | 🔴 Alta | 🔬 Aberto (gatilho em investigação) |
+| [G-003](#g-003) | `Current Power Limit` cai para 45 W e o decode fica 3–4× mais lento (perfil térmico `quiet`/`cool`) | 🟡 Média | ✅ Resolvido (guarda + `ujust g15-power`) |
 
 ---
 
@@ -134,3 +135,75 @@ não do cabo.
 
 **Estado.** Aberto. Gatilho primário em investigação com o agente
 `waydroid@bazzite-dx-silver-goggles` (Paseo), registrado no ledger do harness.
+
+---
+
+<a id="g-003"></a>
+## G-003 — `Current Power Limit` cai para 45 W e o decode fica 3–4× mais lento
+
+**Sintoma.** `nvidia-smi -q -d POWER` mostra `Current Power Limit: 45.00 W`
+enquanto `Requested` e `Default` continuam `115.00 W`, sem `SW Power Cap` nem
+`HW Slowdown`. A dGPU não está quente (44 °C), o perfil está em `performance`
+quando se olha depois, e tudo volta sozinho mais tarde. Carga de decode
+(token/s) cai 3–4×; uma linha de benchmark a 45 W não é comparável com a série
+de 115 W, mesmo com o mesmo `args_hash`.
+
+**Causa (medida em 2026-12-13).** Não é brake de EC nem limite do `nvidia-smi`:
+é o **modo térmico da Dell**, exposto em
+`/sys/class/platform-profile/platform-profile-1` (driver `dell-pc`) e espelhado
+pelo `tuned-ppd` em `net.hadess.PowerProfiles`. O mapeamento medido, com a GPU
+ociosa e AC conectado:
+
+| `platform-profile-1` | perfil `tuned` | `Current Power Limit` |
+|---|---|---|
+| `performance` | `throughput-performance-bazzite` | **115 W** |
+| `balanced` | `balanced-bazzite` | **115 W** |
+| `quiet` | `powersave-bazzite` | **45 W** |
+| `cool` | `powersave-bazzite` | **45 W** |
+
+Escrever em `platform-profile-1` também move `platform-profile-0`
+(`alienware-wmi`), então o estado de 45 W aparece lá como `quiet`/`low-power`.
+Qualquer coisa que ponha o PPD em `power-saver` — o widget do KDE, um script, um
+`tuned-adm profile powersave-bazzite` esquecido — faz o próximo apply cair em
+`quiet` e capar a GPU. O flag `PerformanceDegraded` do PPD
+(`high-operating-temperature`) acompanha, mas é derivado e não é a causa.
+
+**O que não resolve.** `sudo nvidia-smi -pl 115` imprime
+`Changing power management limit is not supported for GPU ...` neste mobile: o
+NVML manda o índice de política desktop (`0x01`), que o GSP-RM deixa sem mapa
+(`NV_ERR_NOT_SUPPORTED`). `nvidia-smi -pm 1` já estava ligado e não muda nada. O
+shim que remapeia para `0x08`/`0x03` escreve de fato o limite, mas o cap de
+45 W **não vem do limite de política**: vem do modo térmico, então reescrever o
+limite não o desfaz.
+
+**Solução declarativa (sem root).** O `tuned-ppd` serve o perfil e o polkit
+deixa a sessão local trocá-lo, igual ao `g15-boost`. A imagem passa a trazer:
+
+```bash
+ujust g15-power status     # limite, perfis e veredito (exit 1 se capado)
+ujust g15-power check      # gate de benchmark: exit 0 em >= 110 W, exit 1 com a causa
+ujust g15-power restore    # volta o PPD para performance e espera o limite subir
+ujust g15-power hold       # segura performance durante a janela (unit user on-demand)
+ujust g15-power release    # encerra a guarda
+```
+
+O `check` é o que o harness de benchmark deve chamar antes de cada linha; o
+`hold` mantém a guarda viva durante a janela e registra no journal cada vez que
+alguém tentar derrubar o perfil. Nenhuma unit é habilitada no boot: `hold` é
+`systemctl --user start` e `release` é `stop`.
+
+**Detecção rápida.**
+
+```bash
+nvidia-smi --query-gpu=enforced.power.limit --format=csv,noheader   # 45.00 W = capado
+cat /sys/class/platform-profile/platform-profile-1/profile          # quiet/cool = causa
+busctl --system get-property net.hadess.PowerProfiles \
+  /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile  # power-saver = origem
+ujust g15-power check
+```
+
+**Estado.** Resolvido como capacidade da imagem (`/usr/bin/g15-power`,
+`g15-power-hold.service` e `scripts/test-g15-power.sh`). O gatilho que põe o PPD
+em `power-saver` em produção não foi identificado; a guarda registra a transição
+no journal para atribuí-lo na próxima ocorrência.
+

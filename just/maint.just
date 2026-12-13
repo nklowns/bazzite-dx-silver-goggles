@@ -126,6 +126,7 @@ check:
     bash scripts/test-dx-svc.sh || rc=1
     bash scripts/test-dx-helpers.sh || rc=1
     bash scripts/test-gpu-unlock-status.sh || rc=1
+    bash scripts/test-g15-power.sh || rc=1
     bash scripts/test-quadlet-ports.sh || rc=1
     bash scripts/test-check-image-layer.sh || rc=1
     python3 -c '

@@ -1,0 +1,10 @@
+[Unit]
+Description=G15 dGPU power guard (holds platform_profile out of quiet/cool)
+# Started on demand for a benchmark window by `ujust g15-power hold`; no
+# [Install] section on purpose, so nothing enables it at boot.
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/g15-power guard
+Restart=on-failure
+RestartSec=5
