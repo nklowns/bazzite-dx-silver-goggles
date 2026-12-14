@@ -186,6 +186,14 @@ kb ACTION="" *ARGS:
         if systemctl --user is-active --quiet mesh-recoll.service 2>/dev/null; then
             check_step "mesh-recoll (:61389) /json host-side" curl -sf -m 8 -o /dev/null http://127.0.0.1:61389/
         fi
+        # tor binds :9050 long before it has a circuit, so a live unit proves
+        # nothing: the container's health check is the SOCKS request that
+        # searxng itself makes at startup. Unhealthy here means searxng can only
+        # survive by crash-looping.
+        if systemctl --user is-active --quiet mesh-tor.service 2>/dev/null; then
+            check_step "mesh-tor health (SOCKS circuit, not just :9050)" \
+                bash -c 'podman inspect mesh_tor | jq -e ".[0].State.Health.Status == \"healthy\""'
+        fi
         check_step "kb-openzim-mcp remote hard-refused (local-only)" bash -c "! '$DX_SVC' remote on openzim-mcp 2>/dev/null"
         if podman container exists kb_chat 2>/dev/null; then
             check_step "kb_chat -> openzim-mcp:8000/healthz (dx_stack)" \

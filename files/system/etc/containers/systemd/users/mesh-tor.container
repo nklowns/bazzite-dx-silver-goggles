@@ -27,11 +27,20 @@ Memory=512M
 PublishPort=127.0.0.1:9050:9050
 PublishPort=127.0.0.1:9080:9080
 
-HealthCmd=nc -z 127.0.0.1 9050 || exit 1
-HealthInterval=10s
-HealthTimeout=5s
-HealthStartPeriod=20s
-HealthRetries=6
+# A listening SOCKS port is not a usable proxy: tor binds :9050 long before it
+# has a circuit, and searxng's own startup check (check_tor_proxy() in
+# searx/network/network.py, a request through the proxy to
+# https://check.torproject.org/api/ip expecting IsTor) exits the process when
+# that request times out -- measured at boot, 13 s after container start.
+# So readiness means "a request survives the proxy", and Notify=healthy makes
+# `After=mesh-tor.service` in mesh-searxng.container wait for that instead of
+# for the process spawn.
+Notify=healthy
+HealthCmd=curl -sf -m 8 -o /dev/null --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip
+HealthInterval=30s
+HealthTimeout=10s
+HealthStartPeriod=60s
+HealthRetries=3
 
 [Service]
 Restart=on-failure
