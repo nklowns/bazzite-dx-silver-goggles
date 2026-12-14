@@ -243,11 +243,11 @@
       changelogUrl: 'https://github.com/kiwix/kiwix-tools/releases',
     },
     {
-      description: 'Links: Open WebUI slim (track vX.Y.Z-slim only; full/cuda/ollama builds are excluded)',
+      description: 'Links: Open WebUI standard (track vX.Y.Z only; -slim requires external pgvector for RAG, -cuda/-ollama bundle extra runtimes)',
       matchPackageNames: [
         'ghcr.io/open-webui/open-webui',
       ],
-      allowedVersions: '/^v\\d+\\.\\d+\\.\\d+-slim$/',
+      allowedVersions: '/^v\\d+\\.\\d+\\.\\d+$/',
       sourceUrl: 'https://github.com/open-webui/open-webui',
       changelogUrl: 'https://github.com/open-webui/open-webui/releases',
     },

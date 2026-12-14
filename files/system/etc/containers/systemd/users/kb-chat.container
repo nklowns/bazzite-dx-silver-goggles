@@ -1,28 +1,34 @@
-# Open WebUI — Local Chat, RAG & MCP Frontend (KB Stack)
+# Open WebUI — Local Chat, RAG, MCP & Optional Voice Frontend (KB Stack)
 #
-# Slim image (no bundled HuggingFace Whisper/sentence-transformers weights): delegates
-# both chat inference and RAG embeddings to llama-swap (http://llama:8080/v1) over
-# dx-stack.network. Ollama API is explicitly disabled (ENABLE_OLLAMA_API=false).
-# Optional web search uses Agent Mesh SearXNG (http://searxng:8080) when active;
-# neither llama-swap nor SearXNG is a hard systemd dependency.
+# Standard image (includes embedded ChromaDB in /app/backend/data for zero-dependency
+# local RAG; the -slim tag rejects non-pgvector vector storage with HTTP 503).
+# Delegates chat inference and RAG embeddings to llama-swap (http://llama:8080/v1) over
+# dx-stack.network with OFFLINE_MODE=true (zero HuggingFace Hub downloads at runtime).
+# Ollama API is explicitly disabled (ENABLE_OLLAMA_API=false).
+#
+# Pre-wired sibling integrations on dx-stack.network (all non-blocking, zero hard deps):
+# - OpenZIM MCP (http://openzim-mcp:8000/mcp): offline ZIM archives via Streamable HTTP
+# - SearXNG (http://searxng:8080): sovereign web search when Agent Mesh is active
+# - VoiceStudio (http://audio:3900/v1): optional TTS/STT when aistudio-audio is active
+#   (never auto-started alongside llama-swap to respect the 6 GB VRAM ceiling)
+#
 # Loopback publication on 127.0.0.1:61380; remote exposure via `ujust kb remote on chat`.
-#
 # [Install] is omitted on purpose: preserves Boot Impact Policy under user lingering.
 # Started on demand via `ujust kb up chat` or `ujust svc up kb`.
 
 [Unit]
-Description=Open WebUI Local Chat & RAG Frontend (KB Stack)
+Description=Open WebUI Local Chat, RAG & MCP Frontend (KB Stack)
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/open-webui/open-webui:v0.14.0-slim@sha256:a1f53f3eef2c36ea9881940691eeed6a99fea48288485b78a8d3eba860814a1e
+Image=ghcr.io/open-webui/open-webui:v0.14.0@sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10
 ContainerName=kb_chat
 Network=dx-stack.network
 NetworkAlias=kb-chat
 
-# Resource bounds per Workstation & Gaming Policy
-Memory=1.5G
+# Resource bounds per Workstation & Gaming Policy (embedded ChromaDB + SQLite)
+Memory=2G
 
 # Loopback binding in reserved DX range 61300-61399
 PublishPort=127.0.0.1:61380:8080
@@ -40,10 +46,22 @@ Environment=RAG_OPENAI_API_BASE_URL=http://llama:8080/v1
 Environment=RAG_OPENAI_API_KEY=llama-local
 Environment=RAG_EMBEDDING_MODEL=nomic-embed-text:v1.5
 
+# Pre-registered MCP tool server: OpenZIM offline archives over dx-stack.network
+# Single-quoted so Quadlet's Environment= parser preserves JSON double quotes.
+Environment='TOOL_SERVER_CONNECTIONS=[{"type":"mcp","url":"http://openzim-mcp:8000/mcp","path":"","auth_type":"none","key":"","config":{"enable":true},"info":{"id":"openzim-mcp","name":"OpenZIM Offline Archives","description":"Search and read offline ZIM archives under /var/srv/kb/zim"}}]'
+
 # Optional web search via Agent Mesh SearXNG on dx-stack.network
 Environment=ENABLE_WEB_SEARCH=true
 Environment=WEB_SEARCH_ENGINE=searxng
 Environment=SEARXNG_QUERY_URL=http://searxng:8080/search?q=<query>
+
+# Optional TTS/STT via VoiceStudio (aistudio-audio) on dx-stack.network (non-blocking)
+Environment=AUDIO_TTS_ENGINE=openai
+Environment=AUDIO_TTS_OPENAI_API_BASE_URL=http://audio:3900/v1
+Environment=AUDIO_TTS_OPENAI_API_KEY=local-audio
+Environment=AUDIO_STT_ENGINE=openai
+Environment=AUDIO_STT_OPENAI_API_BASE_URL=http://audio:3900/v1
+Environment=AUDIO_STT_OPENAI_API_KEY=local-audio
 
 # Air-gap / privacy defaults (single-user loopback/tailnet workstation)
 Environment=WEBUI_AUTH=false

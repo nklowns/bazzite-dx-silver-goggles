@@ -177,7 +177,7 @@ Every tracked image has `sourceUrl` and `changelogUrl` set per package in `.gith
 | :--- | :--- |
 | `ujust svc [status\|up\|down\|restart\|logs\|remote\|boot\|prefetch\|offline\|prune]` | Unified data-driven controller for all Quadlets (interactive `ugum` menu when called with no args; `ujust svc down gpu` frees 100% of VRAM) |
 | `ujust llama [status\|up\|down\|restart\|unload\|models-fetch\|fit\|which\|advisor]` | Manage `llama-swap` (CUDA OpenAI API `:61383`) and GGUF weights |
-| `ujust kb [status\|up\|down\|restart\|remote\|zim-sync\|zim-list]` | Manage Offline Knowledge Base (Open WebUI `:61380`, Kiwix `:61381`, Martin `:61382`, OpenZIM MCP `:61388`) |
+| `ujust kb [status\|up\|down\|restart\|remote\|zim-fetch\|zim-sync\|zim-list\|maps-fetch]` | Manage Offline Knowledge Base (Open WebUI `:61380`, Kiwix `:61381`, Martin `:61382`, OpenZIM MCP `:61388`) |
 | `ujust visual [status\|up\|down\|remote\|sync\|update\|pull-models\|animate\|purge]` | Manage AI Studio Visual (ComfyUI `:61384`) |
 | `ujust audio [status\|up\|down\|remote\|portal\|purge\|pull-models]` | Manage AI Studio Audio (VoiceStudio `:61386`) |
 | `ujust mesh [status\|up\|down\|remote\|canary\|recoll-index\|vane-llama-sync\|cdp-matrix]` | Manage Agent Mesh (Redis, SearXNG, Vane, Recoll, Tor, I2P, Trawl, WARP, Lightpanda) |

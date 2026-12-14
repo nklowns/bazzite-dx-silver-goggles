@@ -138,6 +138,7 @@ readonly AUDIT_REGISTRY=(
 	"file|/usr/libexec/bazzite-dx-recoll-index|Asset: Recoll Indexer Helper|Error"
 	"file|/usr/bin/lightpanda|Asset: Lightpanda CLI Wrapper|Error"
 	"file|/usr/bin/llama-models-fetch|Asset: GGUF Catalog Fetcher (llama-swap)|Error"
+	"file|/usr/bin/kb-zim-fetch|Asset: Offline ZIM Catalog Fetcher (KB Stack)|Error"
 	"file|/usr/share/llama-swap/config.example.yaml|Asset: llama-swap Default Config|Error"
 	"file|/usr/share/llama-swap/catalog.example.json|Asset: llama-swap Default Catalog|Error"
 	"file|/usr/lib/systemd/system/nvidia-persistenced.service.d/10-device-nodes.conf|Asset: NVIDIA Persistenced Device-Node Override|Error"
