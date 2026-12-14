@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# dx-swapfile-create — create /var/swap/swapfile with every extent on ONE btrfs device.
+#
+# WHY this is not a one-liner: a btrfs swapfile must have all extents on a single device (the
+# kernel checks each extent map in btrfs_swap_activate and refuses with "swapfile must be on one
+# device"). On a multi-device filesystem the allocator is free to spread a new file across
+# devices and the user cannot pin it: the btrfs docs say it "cannot be affected by user and
+# depends on free space fragmentation". Measured on the G15's two-device fs: 16 GiB and 12 GiB
+# landed on both devices in 8 attempts each; 8 GiB succeeded on the 6th and 4 GiB on the 3rd.
+#
+# So: create, verify with `btrfs inspect-internal map-swapfile`, delete and retry, stepping down
+# the size. On a single-device fs the first 16 GiB attempt always succeeds. All of this only runs
+# when the file is absent or invalid, so a normal boot costs one map-swapfile call.
+set -euo pipefail
+
+FILE="${DX_SWAPFILE:-/var/swap/swapfile}"
+
+mkdir -p "$(dirname "$FILE")"
+
+# Reuse an existing file only if its extents are still on one device; otherwise rebuild it.
+if [[ -e "$FILE" ]]; then
+	out="$(btrfs inspect-internal map-swapfile "$FILE" 2>&1 || true)"
+	if [[ "$out" != *ERROR* ]]; then
+		exit 0
+	fi
+	echo "dx-swapfile-create: $FILE has extents on multiple devices; recreating" >&2
+	rm -f "$FILE"
+fi
+
+for size in 16G 8G 4G 2G; do
+	for _ in 1 2 3 4 5 6; do
+		rm -f "$FILE"
+		btrfs filesystem mkswapfile --size "$size" "$FILE" >/dev/null 2>&1 || continue
+		out="$(btrfs inspect-internal map-swapfile "$FILE" 2>&1 || true)"
+		if [[ "$out" == *ERROR* ]]; then
+			continue
+		fi
+		chmod 0600 "$FILE"
+		echo "dx-swapfile-create: created $FILE ($size, single-device extents)"
+		exit 0
+	done
+done
+
+rm -f "$FILE"
+echo "dx-swapfile-create: no single-device allocation found; leaving swap disabled" >&2
+exit 1

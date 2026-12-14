@@ -1,0 +1,16 @@
+[Unit]
+# Creates the swapfile that backs var-swap-swapfile.swap, retrying until the btrfs extents land
+# on a single device (see usr/libexec/dx-swapfile-create for the measurement behind that).
+#
+# WHY a separate oneshot: `.swap` units have no ExecStartPre, so the file has to exist before
+# systemd tries to activate it.
+Description=Create the /var swapfile with single-device btrfs extents
+Documentation=https://github.com/nklowns/bazzite-dx-silver-goggles
+DefaultDependencies=no
+After=local-fs.target
+Before=swap.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/dx-swapfile-create

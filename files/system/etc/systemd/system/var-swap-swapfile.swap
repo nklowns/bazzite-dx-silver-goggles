@@ -1,0 +1,17 @@
+[Unit]
+# Overflow swap behind zram (priority 100): only touched when the compressed pool is exhausted.
+# The unit lives in /etc because it describes a host file, not a capability of the image.
+Description=Disk swapfile on /var (overflow tier behind zram)
+Documentation=https://github.com/nklowns/bazzite-dx-silver-goggles
+Wants=dx-swapfile-create.service
+After=dx-swapfile-create.service
+# The create service removes the file when no single-device allocation fits, so a missing file
+# means "swap is not available on this filesystem" and the unit is skipped instead of failed.
+ConditionPathExists=/var/swap/swapfile
+
+[Swap]
+What=/var/swap/swapfile
+Priority=10
+
+[Install]
+WantedBy=swap.target
