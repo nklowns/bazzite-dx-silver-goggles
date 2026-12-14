@@ -17,6 +17,7 @@ SERVE_BIN="${DX_SVC_SERVE_BIN:-/usr/libexec/bazzite-dx-serve}"
 OFFLINE_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/dx-svc/offline.env"
 GGUF_DIR="${DX_SVC_GGUF_DIR:-/var/srv/nomad/gguf}"
 LLAMA_CFG="${DX_SVC_LLAMA_CFG:-$HOME/.config/llama-swap/config.yaml}"
+LLAMA_CATALOG="${DX_SVC_LLAMA_CATALOG:-$HOME/.config/llama-swap/catalog.json}"
 
 if [[ ! -x "$SERVE_BIN" ]] && [[ -x "$(dirname "$0")/bazzite-dx-serve" ]]; then
 	SERVE_BIN="$(dirname "$0")/bazzite-dx-serve"
@@ -36,7 +37,7 @@ usage() {
 		  boot <on|off|status> [alvo]    Habilitar/remover autostart no boot (drop-in Quadlet)
 		  prefetch [alvo|gpu|mesh|all]   Baixar imagens @sha256 faltantes para uso offline
 		  offline [on|off|status]        Ativar/desativar modo offline (HF_HUB_OFFLINE=1)
-		  prune [--apply] [--gguf]       Podar containers/imagens órfãs da allowlist + GGUFs retired
+		  prune [--apply] [--gguf]       Podar containers/imagens órfãs da allowlist; GGUFs só se status=retired no catálogo
 
 		Grupos aceitos como alvo: all, gpu, mesh, aistudio
 		Apelidos: visual, audio, llama, nomad, searxng, vane, recoll, tor, i2p, trawl, lightpanda
@@ -842,75 +843,123 @@ cmd_prune() {
 		echo "✅ Nenhuma imagem órfã no escopo."
 	fi
 
-	# 2. Retired GGUFs in /var/srv/nomad/gguf (unreferenced by llama-swap config.yaml).
+	# 2. Retired GGUFs in /var/srv/nomad/gguf, classified by the catalog.
+	#
+	# Absence from config.yaml is NOT evidence that a weight has no slot: the MTP graft donors,
+	# rollback copies and multi-part shards are legitimately unreferenced. Removal is driven by
+	# models/catalog.json instead: only entries with status "retired" are removable;
+	# candidate/promoted and anything outside the catalog are preserved and reported.
 	echo
-	echo "=== 2. GGUFs não referenciados em $GGUF_DIR ==="
+	echo "=== 2. GGUFs retired em $GGUF_DIR (fonte: catálogo) ==="
 	if [[ ! -d "$GGUF_DIR" ]]; then
 		echo "ℹ️  Diretório $GGUF_DIR ausente — pulando."
 	elif [[ ! -f "$LLAMA_CFG" ]]; then
 		echo "⚠️  Config do llama-swap ausente ($LLAMA_CFG) — recusando classificar GGUFs."
+	elif [[ ! -f "$LLAMA_CATALOG" ]]; then
+		echo "⚠️  Catálogo ausente ($LLAMA_CATALOG) — recusando classificar GGUFs."
+	elif ! jq -e '.models | type == "array"' "$LLAMA_CATALOG" >/dev/null 2>&1; then
+		echo "⚠️  Catálogo inválido ($LLAMA_CATALOG) — recusando classificar GGUFs."
 	else
-		local -A active_ggufs=()
-		local rel full
+		local -A active_ggufs=() catalog_status=() stem_status=() retired_by_label=()
+		local rel full repo file st status path stem
 		while IFS= read -r rel; do
 			[[ -n "$rel" ]] || continue
 			full="${GGUF_DIR}/${rel#/models/gguf/}"
 			active_ggufs["$(readlink -f "$full" 2>/dev/null || echo "$full")"]=1
 		done < <(grep -oE '/models/gguf/[^[:space:]"'"'"']+\.gguf' "$LLAMA_CFG" 2>/dev/null | sort -u || true)
 
-		local -a retired_paths=()
-		local -a retired_labels=()
-		local total_bytes=0 f realf sz_bytes sz_human
+		while IFS=$'\t' read -r repo file st; do
+			[[ -n "${repo:-}" && -n "${file:-}" ]] || continue
+			path="$(readlink -f "${GGUF_DIR}/${repo}/${file}" 2>/dev/null || echo "${GGUF_DIR}/${repo}/${file}")"
+			catalog_status["$path"]="${st:-}"
+			# Multi-part GGUF: the catalog lists ...-00001-of-00002.gguf, so the sibling shards
+			# follow the same verdict; otherwise retiring a sharded model leaves GBs behind.
+			stem="$(printf '%s' "$path" | sed -E 's/-[0-9]{5}-of-[0-9]{5}\.gguf$/.gguf/')"
+			if [[ -n "${stem_status[$stem]:-}" && "${stem_status[$stem]}" != "${st:-}" ]]; then
+				stem_status["$stem"]="mixed"
+			else
+				stem_status["$stem"]="${st:-}"
+			fi
+		done < <(jq -r '.models[] | select(.repo and .file) | [.repo, .file, .status] | @tsv' "$LLAMA_CATALOG" 2>/dev/null || true)
+
+		local -a retired_labels=() retired_paths=() kept_labels=() outside_labels=()
+		local total_bytes=0 keep_bytes=0 outside_bytes=0 f realf sz_bytes sz_human human label
 		while IFS= read -r -d '' f; do
 			realf="$(readlink -f "$f" 2>/dev/null || echo "$f")"
 			[[ -n "${active_ggufs[$realf]:-}" ]] && continue
 			sz_bytes="$(stat -c '%s' "$f" 2>/dev/null || echo 0)"
 			sz_human="$(numfmt --to=iec-i --suffix=B "$sz_bytes" 2>/dev/null || echo "${sz_bytes}B")"
-			total_bytes=$((total_bytes + sz_bytes))
-			retired_paths+=("$f")
-			retired_labels+=("$(printf '%-9s %s' "$sz_human" "${f#"$GGUF_DIR"/}")")
+			status="${catalog_status[$realf]:-}"
+			if [[ -z "$status" ]]; then
+				stem="$(printf '%s' "$realf" | sed -E 's/-[0-9]{5}-of-[0-9]{5}\.gguf$/.gguf/')"
+				status="${stem_status[$stem]:-}"
+				[[ "$status" == "mixed" ]] && status=""
+			fi
+			case "$status" in
+			retired)
+				total_bytes=$((total_bytes + sz_bytes))
+				label="$(printf '%-9s %s' "$sz_human" "${f#"$GGUF_DIR"/}")"
+				retired_labels+=("$label")
+				retired_paths+=("$f")
+				retired_by_label["$label"]="$f"
+				;;
+			candidate | promoted)
+				keep_bytes=$((keep_bytes + sz_bytes))
+				kept_labels+=("$(printf '%-9s %-9s %s' "$sz_human" "$status" "${f#"$GGUF_DIR"/}")")
+				;;
+			*)
+				outside_bytes=$((outside_bytes + sz_bytes))
+				outside_labels+=("$(printf '%-9s %s' "$sz_human" "${f#"$GGUF_DIR"/}")")
+				;;
+			esac
 		done < <(find "$GGUF_DIR" -type f -name '*.gguf' -print0 2>/dev/null | sort -z)
 
-		if [[ ${#retired_paths[@]} -eq 0 ]]; then
-			echo "✅ Todos os GGUFs em $GGUF_DIR estão referenciados em $LLAMA_CFG."
+		if [[ ${#retired_labels[@]} -eq 0 ]]; then
+			echo "✅ Nenhum GGUF retired no catálogo."
 		else
-			local total_human
-			total_human="$(numfmt --to=iec-i --suffix=B "$total_bytes" 2>/dev/null || echo "${total_bytes}B")"
-			echo "Encontrados ${#retired_paths[@]} GGUFs fora do config.yaml (total recuperável: ${total_human}):"
+			human="$(numfmt --to=iec-i --suffix=B "$total_bytes" 2>/dev/null || echo "${total_bytes}B")"
+			echo "Retired no catálogo — removíveis: ${#retired_labels[@]} ($human):"
 			printf '  %s\n' "${retired_labels[@]}"
+		fi
+		if [[ ${#kept_labels[@]} -gt 0 ]]; then
+			human="$(numfmt --to=iec-i --suffix=B "$keep_bytes" 2>/dev/null || echo "${keep_bytes}B")"
+			echo "Preservados (candidate/promoted no catálogo): ${#kept_labels[@]} ($human):"
+			printf '  %s\n' "${kept_labels[@]}"
+		fi
+		if [[ ${#outside_labels[@]} -gt 0 ]]; then
+			human="$(numfmt --to=iec-i --suffix=B "$outside_bytes" 2>/dev/null || echo "${outside_bytes}B")"
+			echo "Fora do catálogo (preservados): ${#outside_labels[@]} ($human) — registre no catálogo antes de remover:"
+			printf '  %s\n' "${outside_labels[@]}"
+		fi
 
-			if [[ "$apply" == true ]]; then
-				if is_tty && has_ugum; then
-					echo
-					local selected
-					selected="$(ugum choose --no-limit --header "Selecione GGUFs retired para remover (Espaço=marcar, Enter=confirmar, Esc=pular):" "${retired_labels[@]}" || true)"
-					if [[ -n "$selected" ]]; then
-						local line rel_path target_file
-						while IFS= read -r line; do
-							[[ -n "$line" ]] || continue
-							rel_path="${line#* }"
-							rel_path="${rel_path#"${rel_path%%[![:space:]]*}"}"
-							target_file="${GGUF_DIR}/${rel_path}"
-							if [[ -f "$target_file" ]]; then
-								rm -f "$target_file" && echo "  ✔ removido: $rel_path"
-							fi
-						done <<<"$selected"
-						find "$GGUF_DIR" -mindepth 1 -type d -empty -delete 2>/dev/null || true
-					else
-						echo "Nenhum GGUF selecionado."
-					fi
-				elif [[ "$apply_gguf" == true ]]; then
-					for f in "${retired_paths[@]}"; do
-						rm -f "$f" && echo "  ✔ removido: ${f#"$GGUF_DIR"/}"
-					done
+		if [[ "$apply" == true && ${#retired_paths[@]} -gt 0 ]]; then
+			if is_tty && has_ugum; then
+				echo
+				local selected line target
+				selected="$(ugum choose --no-limit --header "Selecione GGUFs retired para remover (Espaço=marcar, Enter=confirmar, Esc=pular):" "${retired_labels[@]}" || true)"
+				if [[ -n "$selected" ]]; then
+					while IFS= read -r line; do
+						[[ -n "$line" ]] || continue
+						target="${retired_by_label[$line]:-}"
+						[[ -n "$target" && -f "$target" ]] || continue
+						rm -f "$target" && echo "  ✔ removido: ${target#"$GGUF_DIR"/}"
+					done <<<"$selected"
 					find "$GGUF_DIR" -mindepth 1 -type d -empty -delete 2>/dev/null || true
 				else
-					echo "ℹ️  Modo não-interativo: GGUFs preservados. Passe --gguf junto com --apply para removê-los sem prompt."
+					echo "Nenhum GGUF selecionado."
 				fi
+			elif [[ "$apply_gguf" == true ]]; then
+				local target
+				for target in "${retired_paths[@]}"; do
+					[[ -f "$target" ]] || continue
+					rm -f "$target" && echo "  ✔ removido: ${target#"$GGUF_DIR"/}"
+				done
+				find "$GGUF_DIR" -mindepth 1 -type d -empty -delete 2>/dev/null || true
+			else
+				echo "ℹ️  Modo não-interativo: GGUFs preservados. Passe --gguf junto com --apply para remover os retired sem prompt."
 			fi
 		fi
 	fi
-
 	echo
 	if [[ "$apply" != true ]]; then
 		echo "Dry-run. Aplique com: ujust svc prune --apply"

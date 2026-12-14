@@ -11,7 +11,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 export XDG_CONFIG_HOME="${TMP}/config"
 export HOME="${TMP}/home"
-mkdir -p "$XDG_CONFIG_HOME" "$HOME" "${TMP}/units" "${TMP}/gguf/active" "${TMP}/gguf/retired"
+mkdir -p "$XDG_CONFIG_HOME" "$HOME" "${TMP}/units" "${TMP}/gguf/active" "${TMP}/gguf/retired" "${TMP}/gguf/candidate" "${TMP}/gguf/outside"
 
 # Seed synthetic Quadlets
 cat >"${TMP}/units/nomad-llama.container" <<'EOF'
@@ -34,13 +34,24 @@ Image=docker.io/searxng/searxng:latest@sha256:0000000000000000000000000000000000
 PublishPort=127.0.0.1:61387:8080
 EOF
 
-# Seed synthetic GGUFs + llama-swap config
+# Seed synthetic GGUFs + llama-swap config + catalog.
+# Classification is catalog-driven: only status=retired is removable; candidate/promoted and
+# files outside the catalog must survive a --apply --gguf.
 printf 'keep' >"${TMP}/gguf/active/keep.gguf"
 printf 'drop' >"${TMP}/gguf/retired/old.gguf"
+printf 'keep-candidate' >"${TMP}/gguf/candidate/new.gguf"
+printf 'keep-outside' >"${TMP}/gguf/outside/misc.gguf"
 cat >"${TMP}/llama.yaml" <<'EOF'
 models:
   test:
     cmd: llama-server -m /models/gguf/active/keep.gguf
+EOF
+cat >"${TMP}/catalog.json" <<'EOF'
+{"models": [
+  {"id": "active:keep", "repo": "active", "file": "keep.gguf", "status": "promoted"},
+  {"id": "retired:old", "repo": "retired", "file": "old.gguf", "status": "retired"},
+  {"id": "candidate:new", "repo": "candidate", "file": "new.gguf", "status": "candidate"}
+]}
 EOF
 
 # Mock bazzite-dx-serve
@@ -54,6 +65,7 @@ export DX_SVC_UNIT_DIR="${TMP}/units"
 export DX_SVC_SERVE_BIN="${TMP}/mock-serve"
 export DX_SVC_GGUF_DIR="${TMP}/gguf"
 export DX_SVC_LLAMA_CFG="${TMP}/llama.yaml"
+export DX_SVC_LLAMA_CATALOG="${TMP}/catalog.json"
 
 pass=0
 fail=0
@@ -130,15 +142,38 @@ t_offline_off() {
 assert_ok "offline on creates offline.env and 20-offline.conf drop-ins" t_offline_on
 assert_ok "offline off removes offline.env and drop-ins" t_offline_off
 
-# 5. Retired GGUF detection (dry-run never deletes; identifies retired only)
-t_prune_gguf() {
+# 5. GGUF prune is catalog-driven: dry-run classifies, missing catalog refuses, --apply --gguf
+#    removes only status=retired (candidate/promoted and outside-catalog survive).
+t_prune_classify() {
 	local out
 	out="$("$DX_SVC" prune)"
-	grep -q "retired/old.gguf" <<<"$out"
-	if grep -q "active/keep.gguf" <<<"$out"; then return 1; fi
-	[[ -f "$DX_SVC_GGUF_DIR/retired/old.gguf" ]]
+	grep -q "Retired no catálogo — removíveis: 1" <<<"$out" &&
+		grep -q "retired/old.gguf" <<<"$out" &&
+		grep -q "Preservados (candidate/promoted no catálogo): 1" <<<"$out" &&
+		grep -q "candidate/new.gguf" <<<"$out" &&
+		grep -q "Fora do catálogo (preservados): 1" <<<"$out" &&
+		grep -q "outside/misc.gguf" <<<"$out" &&
+		! grep -q "active/keep.gguf" <<<"$out" &&
+		[[ -f "$DX_SVC_GGUF_DIR/retired/old.gguf" ]]
 }
-assert_ok "prune dry-run flags retired/old.gguf and spares active/keep.gguf" t_prune_gguf
+t_prune_no_catalog() {
+	local out
+	out="$(DX_SVC_LLAMA_CATALOG="${TMP}/missing.json" "$DX_SVC" prune --apply --gguf)" || return 1
+	grep -q "Catálogo ausente" <<<"$out" &&
+		[[ -f "$DX_SVC_GGUF_DIR/retired/old.gguf" ]] &&
+		[[ -f "$DX_SVC_GGUF_DIR/candidate/new.gguf" ]] &&
+		[[ -f "$DX_SVC_GGUF_DIR/outside/misc.gguf" ]]
+}
+t_prune_apply_catalog() {
+	"$DX_SVC" prune --apply --gguf >/dev/null || return 1
+	[[ ! -f "$DX_SVC_GGUF_DIR/retired/old.gguf" ]] &&
+		[[ -f "$DX_SVC_GGUF_DIR/candidate/new.gguf" ]] &&
+		[[ -f "$DX_SVC_GGUF_DIR/outside/misc.gguf" ]] &&
+		[[ -f "$DX_SVC_GGUF_DIR/active/keep.gguf" ]]
+}
+assert_ok "prune dry-run classifies retired vs candidate vs outside-catalog" t_prune_classify
+assert_ok "prune --apply --gguf refuses to classify without a catalog" t_prune_no_catalog
+assert_ok "prune --apply --gguf removes only catalog-retired weights" t_prune_apply_catalog
 
 # 6. Offline fast-fail on missing image
 assert_fail "up --offline fails fast when image is not cached" "$DX_SVC" up audio --offline

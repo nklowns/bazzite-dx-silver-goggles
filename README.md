@@ -213,6 +213,14 @@ Qdrant, which backs RAG search, is not in the management stack either — it is 
 
 They are **siblings, not nested**. The Command Center resolves the host path behind its own `/app/storage` mount and rewrites every child app's bind to live underneath it, so a database inside `storage/` would be counted as offline content by the disk-usage view and the content browser — and be reachable by a content reset.
 
+GGUF pruning is **catalog-driven**, not "not in the config". `ujust svc prune --gguf` only removes weights whose `status` is `retired` in `~/.config/llama-swap/catalog.json`; `candidate`, `promoted` and anything absent from the catalog are preserved and reported separately. The MTP graft donors and rollback copies are legitimately unreferenced by `config.yaml`, so "unreferenced" was never the same thing as "has no slot".
+
+### Swap: a 16 GiB disk file behind zram
+
+zram is a **speed** tier (compressed, priority 100), not capacity: when the incompressible set fills it, the next allocation is an OOM kill. `/var/swap/swapfile` is a low-priority (`Priority=10`) overflow tier that turns that cliff into "slower for a while". It is created once by `dx-swapfile-create.service` with `btrfs filesystem mkswapfile` — the file must be NOCOW and uncompressed, which a plain `fallocate` does not give you on btrfs — and activated by `var-swap-swapfile.swap` through `swap.target`.
+
+Cost: 16 GiB of `/var`, and `/var` must not be scrubbed/balanced while swap is active (btrfs skips swapfile extents). Removing it is `systemctl disable --now var-swap-swapfile.swap && rm /var/swap/swapfile`; the unit recreates it on the next boot only if the file is absent.
+
 Three properties are applied declaratively at boot, none of which `tmpfiles.d` can express, so they live in `bazzite-dx-groups`:
 
 - **`chattr +C` (btrfs nodatacow)** on the database directories. MySQL and Redis do random writes inside large files, the pathological case for copy-on-write. This only works while the directory is **empty** — `+C` is inherited by new files and does nothing to existing ones — so it is set before first start or not at all. If you ever see the warning about a directory already having contents, the window has closed and the fix is recreating that store.

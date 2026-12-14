@@ -162,7 +162,7 @@ dx ACTION="" *ARGS:
 
         echo
         echo "=== 4. Armazenamento órfão (dry-run) ==="
-        "$DX_SVC" prune | grep -E '^(Imagens órfãs|Encontrados |✅|Dry-run)' || true
+        "$DX_SVC" prune | grep -E '^(Imagens órfãs|Retired no catálogo|Preservados |Fora do catálogo|✅|Dry-run)' || true
         ;;
     group)
         CMD="${1:-}"
