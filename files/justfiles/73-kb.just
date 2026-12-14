@@ -175,13 +175,27 @@ kb ACTION="" *ARGS:
         check_step "kb-chat (:61380) /health" curl -sf -m 5 http://127.0.0.1:61380/health
         check_step "kb-kiwix (:61381) OPDS catalog" curl -sf -m 5 http://127.0.0.1:61381/catalog/v2/entries
         check_step "kb-maps (:61382) /health" curl -sf -m 5 http://127.0.0.1:61382/health
+        # A health endpoint can be green while the PMTiles source is unreadable
+        # (missing extract, style/font 404 falls back to a blank map). Fetch a real
+        # vector tile from the shipped extract; skipped when that extract is absent.
+        if [[ -f "$MAPS_DIR/pernambuco-agreste-rmr.pmtiles" ]]; then
+            check_step "kb-maps tile pernambuco-agreste-rmr/13/3267/4286 (Belo Jardim)" \
+                curl -sf -m 8 -o /dev/null http://127.0.0.1:61382/pernambuco-agreste-rmr/13/3267/4286
+        fi
         check_step "kb-openzim-mcp (:61388) /healthz" curl -sf -m 5 http://127.0.0.1:61388/healthz
+        if systemctl --user is-active --quiet mesh-recoll.service 2>/dev/null; then
+            check_step "mesh-recoll (:61389) /json host-side" curl -sf -m 8 -o /dev/null http://127.0.0.1:61389/
+        fi
         check_step "kb-openzim-mcp remote hard-refused (local-only)" bash -c "! '$DX_SVC' remote on openzim-mcp 2>/dev/null"
         if podman container exists kb_chat 2>/dev/null; then
             check_step "kb_chat -> openzim-mcp:8000/healthz (dx_stack)" \
                 podman exec kb_chat python3 -c "import urllib.request; urllib.request.urlopen('http://openzim-mcp:8000/healthz', timeout=5)"
             check_step "kb_chat -> kiwix:8080/ (dx_stack)" \
                 podman exec kb_chat python3 -c "import urllib.request; urllib.request.urlopen('http://kiwix:8080/', timeout=5)"
+            # recoll_local_search is useless if the container cannot reach the index;
+            # the alias 'recoll' lives on dx-stack.network, not on the host port.
+            check_step "kb_chat -> recoll:8080/json (dx_stack, recoll_local_search)" \
+                podman exec kb_chat python3 -c "import json,urllib.request; assert json.load(urllib.request.urlopen('http://recoll:8080/json?query=harness', timeout=10))"
             if systemctl --user is-active --quiet llama-swap.service 2>/dev/null; then
                 check_step "kb_chat -> llama:8080/v1/models (dx_stack)" \
                     podman exec kb_chat python3 -c "import urllib.request; urllib.request.urlopen('http://llama:8080/v1/models', timeout=5)"
