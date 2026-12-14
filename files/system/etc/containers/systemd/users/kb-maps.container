@@ -28,8 +28,9 @@ PublishPort=127.0.0.1:61382:3000
 Volume=/var/srv/kb/maps:/maps:ro
 ReadOnly=true
 
-# Web UI enabled for pasta/loopback proxy connections; host publish remains 127.0.0.1-only
-Exec=--webui enable-for-all /maps
+# Web UI + offline styles/fonts enabled; host publish remains 127.0.0.1-only.
+# Note: distroless image (no shell/curl), so HealthCmd is omitted intentionally.
+Exec=--webui enable-for-all --style /maps/styles --font /maps/fonts /maps
 
 [Service]
 Restart=on-failure

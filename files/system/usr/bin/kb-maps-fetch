@@ -112,6 +112,207 @@ def download_url(url: str, dry_run: bool) -> int:
     return 0
 
 
+def ensure_fonts() -> None:
+    """Seed Noto Sans Regular & Bold into /var/srv/kb/maps/fonts from host system fonts."""
+    fonts_dir = MAPS_DIR / "fonts"
+    fonts_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(fonts_dir, 0o755)
+    for fname in ("NotoSans-Regular.ttf", "NotoSans-Bold.ttf"):
+        src = Path("/usr/share/fonts/google-noto") / fname
+        dst = fonts_dir / fname
+        if src.is_file() and not dst.is_file():
+            shutil.copy2(src, dst)
+            os.chmod(dst, 0o644)
+
+
+def generate_offline_style(slug: str, bbox: str = "") -> Path:
+    """Generate a self-contained MapLibre GL v8 style.json served 100% offline by Martin."""
+    ensure_fonts()
+    styles_dir = MAPS_DIR / "styles"
+    styles_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(styles_dir, 0o755)
+
+    center = [0.0, 0.0]
+    zoom = 10
+    if bbox:
+        try:
+            min_lon, min_lat, max_lon, max_lat = [float(x) for x in bbox.split(",")]
+            center = [round((min_lon + max_lon) / 2.0, 5), round((min_lat + max_lat) / 2.0, 5)]
+            zoom = 11
+        except Exception:
+            pass
+
+    label_expr = ["coalesce", ["get", "name:pt"], ["get", "name"]]
+    style = {
+        "version": 8,
+        "name": f"{slug} (Offline Protomaps)",
+        "center": center,
+        "zoom": zoom,
+        "glyphs": "/font/{fontstack}/{range}",
+        "sources": {
+            "protomaps": {
+                "type": "vector",
+                "url": f"/{slug}",
+            }
+        },
+        "layers": [
+            {"id": "background", "type": "background", "paint": {"background-color": "#d8e4ec"}},
+            {"id": "earth", "type": "fill", "source": "protomaps", "source-layer": "earth", "paint": {"fill-color": "#eef1ec"}},
+            {
+                "id": "landcover",
+                "type": "fill",
+                "source": "protomaps",
+                "source-layer": "landcover",
+                "paint": {
+                    "fill-color": [
+                        "match", ["get", "kind"],
+                        "forest", "#cfe3c4",
+                        "grassland", "#ddebd1",
+                        "farmland", "#e8edd8",
+                        "urban_area", "#e4e3df",
+                        "#e6ebdf",
+                    ],
+                    "fill-opacity": 0.7,
+                },
+            },
+            {
+                "id": "landuse",
+                "type": "fill",
+                "source": "protomaps",
+                "source-layer": "landuse",
+                "paint": {
+                    "fill-color": [
+                        "match", ["get", "kind"],
+                        ["park", "forest", "nature_reserve", "wood", "garden"], "#c9e2be",
+                        ["residential", "neighbourhood"], "#e7e5e0",
+                        ["industrial", "commercial"], "#e2dce2",
+                        ["hospital", "school", "university"], "#f0e3d8",
+                        "#e5e6e0",
+                    ],
+                    "fill-opacity": 0.65,
+                },
+            },
+            {
+                "id": "water",
+                "type": "fill",
+                "source": "protomaps",
+                "source-layer": "water",
+                "paint": {"fill-color": "#9dc6e0"},
+            },
+            {
+                "id": "water-line",
+                "type": "line",
+                "source": "protomaps",
+                "source-layer": "water",
+                "filter": ["==", ["geometry-type"], "LineString"],
+                "paint": {"line-color": "#89b7d6", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 14, 2.5]},
+            },
+            {
+                "id": "buildings",
+                "type": "fill",
+                "source": "protomaps",
+                "source-layer": "buildings",
+                "minzoom": 12,
+                "paint": {"fill-color": "#d5d0c8", "fill-outline-color": "#bfb8ae", "fill-opacity": 0.85},
+            },
+            {
+                "id": "roads-minor",
+                "type": "line",
+                "source": "protomaps",
+                "source-layer": "roads",
+                "minzoom": 11,
+                "filter": ["in", ["get", "kind"], ["literal", ["minor_road", "other", "path"]]],
+                "layout": {"line-cap": "round", "line-join": "round"},
+                "paint": {"line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.7, 14, 3.0]},
+            },
+            {
+                "id": "roads-major",
+                "type": "line",
+                "source": "protomaps",
+                "source-layer": "roads",
+                "filter": ["==", ["get", "kind"], "major_road"],
+                "layout": {"line-cap": "round", "line-join": "round"},
+                "paint": {"line-color": "#ffd580", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 14, 5.0]},
+            },
+            {
+                "id": "roads-highway",
+                "type": "line",
+                "source": "protomaps",
+                "source-layer": "roads",
+                "filter": ["==", ["get", "kind"], "highway"],
+                "layout": {"line-cap": "round", "line-join": "round"},
+                "paint": {"line-color": "#f59e42", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.2, 14, 7.0]},
+            },
+            {
+                "id": "boundaries",
+                "type": "line",
+                "source": "protomaps",
+                "source-layer": "boundaries",
+                "paint": {"line-color": "#8d8a9c", "line-width": 1.0, "line-dasharray": [3, 2]},
+            },
+            {
+                "id": "roads-labels",
+                "type": "symbol",
+                "source": "protomaps",
+                "source-layer": "roads",
+                "minzoom": 11,
+                "layout": {
+                    "symbol-placement": "line",
+                    "text-field": ["coalesce", ["get", "ref"], label_expr],
+                    "text-font": ["Noto Sans Regular"],
+                    "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10, 14, 12],
+                },
+                "paint": {"text-color": "#3c3c44", "text-halo-color": "#ffffff", "text-halo-width": 1.5},
+            },
+            {
+                "id": "water-labels",
+                "type": "symbol",
+                "source": "protomaps",
+                "source-layer": "water",
+                "minzoom": 9,
+                "filter": ["has", "name"],
+                "layout": {
+                    "text-field": label_expr,
+                    "text-font": ["Noto Sans Regular"],
+                    "text-size": 11,
+                },
+                "paint": {"text-color": "#2f5f82", "text-halo-color": "#eef5fa", "text-halo-width": 1.2},
+            },
+            {
+                "id": "places-towns",
+                "type": "symbol",
+                "source": "protomaps",
+                "source-layer": "places",
+                "filter": ["in", ["get", "kind"], ["literal", ["locality", "neighbourhood", "macrohood"]]],
+                "layout": {
+                    "text-field": label_expr,
+                    "text-font": ["Noto Sans Regular"],
+                    "text-size": ["interpolate", ["linear"], ["zoom"], 6, 10, 12, 13],
+                },
+                "paint": {"text-color": "#2b2d38", "text-halo-color": "#ffffff", "text-halo-width": 1.5},
+            },
+            {
+                "id": "places-cities",
+                "type": "symbol",
+                "source": "protomaps",
+                "source-layer": "places",
+                "filter": ["in", ["get", "kind"], ["literal", ["city", "region", "country"]]],
+                "layout": {
+                    "text-field": label_expr,
+                    "text-font": ["Noto Sans Bold"],
+                    "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 10, 16],
+                },
+                "paint": {"text-color": "#1a1c24", "text-halo-color": "#ffffff", "text-halo-width": 2.0},
+            },
+        ],
+    }
+    out = styles_dir / f"{slug}.json"
+    out.write_text(json.dumps(style, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.chmod(out, 0o644)
+    print(f"🎨 Estilo offline gerado em {out}")
+    return out
+
+
 def extract_bbox(bbox: str, name: str, maxzoom: int, source: str, dry_run: bool) -> int:
     bbox_clean = validate_bbox(bbox)
     slug = sanitize_slug(name)
@@ -140,6 +341,7 @@ def extract_bbox(bbox: str, name: str, maxzoom: int, source: str, dry_run: bool)
     subprocess.run(cmd, check=True)
     tmp_host.replace(dest)
     print(f"✅ Recorte salvo em {dest} ({human_size(dest.stat().st_size)})")
+    generate_offline_style(slug, bbox_clean)
     return 0
 
 
@@ -154,8 +356,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--maxzoom", type=int, default=0, help="Zoom máximo do recorte (padrão: preset ou 14)")
     parser.add_argument("--source", default="", help="URL .pmtiles fonte (padrão: build diário mais recente do Protomaps)")
     parser.add_argument("--presets", action="store_true", help="Listar presets e mapas instalados")
+    parser.add_argument("--gen-style", metavar="SLUG", help="Gerar estilo MapLibre offline para um .pmtiles já existente")
     parser.add_argument("--dry-run", action="store_true", help="Mostrar ação sem baixar/extrair")
     args = parser.parse_args(argv)
+
+    if args.gen_style:
+        generate_offline_style(sanitize_slug(args.gen_style), args.bbox or "")
+        return 0
 
     if args.presets or (not args.target and not args.bbox) or args.target == "list":
         return cmd_list()

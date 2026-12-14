@@ -375,6 +375,14 @@ _pre_start_hook() {
 			echo "❌ /var/srv/kb/maps não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
 			return 1
 		fi
+		mkdir -p /var/srv/kb/maps/styles /var/srv/kb/maps/fonts
+		chmod 0755 /var/srv/kb/maps/styles /var/srv/kb/maps/fonts
+		for fnt in NotoSans-Regular.ttf NotoSans-Bold.ttf; do
+			if [[ ! -f "/var/srv/kb/maps/fonts/${fnt}" && -f "/usr/share/fonts/google-noto/${fnt}" ]]; then
+				cp "/usr/share/fonts/google-noto/${fnt}" "/var/srv/kb/maps/fonts/${fnt}"
+				chmod 0644 "/var/srv/kb/maps/fonts/${fnt}"
+			fi
+		done
 		;;
 	kb-openzim-mcp)
 		if [[ ! -d /var/srv/kb/zim ]]; then

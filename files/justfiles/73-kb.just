@@ -6,7 +6,7 @@
 # to /usr/libexec/dx-svc. Domain-specific ZIM management lives here.
 # ==============================================================================
 
-# Gerenciar Knowledge Base offline (chat/kiwix/maps/openzim-mcp). Opções: status | up [svc] | down [svc] | restart [svc] | logs <svc> | remote <on|off|status> [svc] | boot <on|off|status> <svc> | prefetch [svc] | zim-sync | zim-list | zim-fetch [preset|query|url] | maps-fetch [url] | verify-e2e
+# Gerenciar Knowledge Base offline (chat/kiwix/maps/openzim-mcp). Opções: status | up [svc] | down [svc] | restart [svc] | logs <svc> | remote <on|off|status> [svc] | boot <on|off|status> <svc> | prefetch [svc] | zim-sync | zim-list | zim-fetch [preset|query|url] | zim-update [--dry-run] | maps-fetch [url] | backup [dest] | verify-e2e
 [group('services')]
 kb ACTION="" *ARGS:
     #!/usr/bin/env bash
@@ -23,7 +23,7 @@ kb ACTION="" *ARGS:
     if [[ -z "$OPT" ]]; then
         if [[ -t 0 && -t 1 ]] && command -v ugum >/dev/null 2>&1; then
             OPT="$(ugum choose --header "Knowledge Base (KB Stack):" \
-                "status" "up" "down" "restart" "logs" "remote" "boot" "prefetch" "zim-fetch" "zim-sync" "zim-list" "maps-fetch" "verify-e2e")" || exit 0
+                "status" "up" "down" "restart" "logs" "remote" "boot" "prefetch" "zim-fetch" "zim-update" "zim-sync" "zim-list" "maps-fetch" "backup" "verify-e2e")" || exit 0
         else
             OPT="status"
         fi
@@ -130,6 +130,35 @@ kb ACTION="" *ARGS:
             fi
         fi
         ;;
+    zim-update)
+        if [[ ! -d "$ZIM_DIR" ]]; then
+            echo "❌ $ZIM_DIR não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
+            exit 1
+        fi
+        "$ZIM_FETCH" --update "$@"
+        if [[ " $* " != *" --dry-run "* ]]; then
+            ujust kb zim-sync
+        fi
+        ;;
+    backup)
+        if [[ ! -d /var/srv/kb/chat ]]; then
+            echo "❌ /var/srv/kb/chat não existe." >&2
+            exit 1
+        fi
+        dest_dir="${1:-$HOME/.local/share/kb-backups}"
+        mkdir -p "$dest_dir"
+        chmod 0700 "$dest_dir"
+        ts="$(date +%Y%m%d-%H%M%S)"
+        if command -v zstd >/dev/null 2>&1; then
+            archive="$dest_dir/kb-state-${ts}.tar.zst"
+            tar --zstd -cf "$archive" -C /var/srv/kb chat zim/library.xml 2>/dev/null || tar --zstd -cf "$archive" -C /var/srv/kb chat
+        else
+            archive="$dest_dir/kb-state-${ts}.tar.gz"
+            tar -czf "$archive" -C /var/srv/kb chat zim/library.xml 2>/dev/null || tar -czf "$archive" -C /var/srv/kb chat
+        fi
+        chmod 0600 "$archive"
+        echo "✅ Backup enxuto salvo em $archive ($(du -h "$archive" | cut -f1)) — ZIMs/PMTiles excluídos (CACHEDIR.TAG)."
+        ;;
     verify-e2e)
         rc=0
         echo "=== 🔍 KB Stack E2E Verification ==="
@@ -161,7 +190,7 @@ kb ACTION="" *ARGS:
         exit "$rc"
         ;;
     help | -h | --help)
-        echo "Uso: ujust kb <status|up [svc]|down [svc]|restart [svc]|logs <svc>|remote <on|off|status> [svc]|boot <on|off|status> <svc>|prefetch [svc]|zim-fetch [preset|query|url]|zim-sync|zim-list|maps-fetch [url]|verify-e2e>"
+        echo "Uso: ujust kb <status|up [svc]|down [svc]|restart [svc]|logs <svc>|remote <on|off|status> [svc]|boot <on|off|status> <svc>|prefetch [svc]|zim-fetch [preset|query|url]|zim-update [--dry-run]|zim-sync|zim-list|maps-fetch [url]|backup [dest]|verify-e2e>"
         ;;
     *)
         echo "❌ Ação desconhecida para kb: '$OPT'" >&2

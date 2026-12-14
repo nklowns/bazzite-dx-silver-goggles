@@ -219,6 +219,53 @@ def cmd_fetch(target: str, lang: str, dry_run: bool) -> int:
     return 0
 
 
+def cmd_update(dry_run: bool) -> int:
+    """Check installed YYYY-MM ZIM files against Kiwix OPDS and upgrade outdated ones."""
+    import re
+
+    if not ZIM_DIR.is_dir():
+        print(f"❌ {ZIM_DIR} não existe.", file=sys.stderr)
+        return 1
+    zims = sorted(ZIM_DIR.glob("*.zim"))
+    if not zims:
+        print("ℹ️  Nenhum .zim instalado para atualizar.")
+        return 0
+    updated = 0
+    for z in zims:
+        m = re.match(r"^(.+)_(\d{4}-\d{2})\.zim$", z.name)
+        if not m:
+            print(f"  = {z.name} (sem sufixo YYYY-MM; ignorado)")
+            continue
+        prefix, cur_ver = m.group(1), m.group(2)
+        try:
+            entries = query_opds({"name": prefix, "count": "3"})
+        except Exception as exc:
+            print(f"  ! {z.name}: erro OPDS ({exc})")
+            continue
+        newest: tuple[str, str, str] | None = None
+        for e in entries:
+            fname = str(e["filename"])
+            nm = re.match(r"^(.+)_(\d{4}-\d{2})\.zim$", fname)
+            if nm and nm.group(1) == prefix:
+                if newest is None or nm.group(2) > newest[0]:
+                    newest = (nm.group(2), fname, str(e["url"]))
+        if not newest or newest[0] <= cur_ver:
+            print(f"  ✔ {z.name} (atualizado)")
+            continue
+        new_ver, new_fname, new_href = newest
+        if dry_run:
+            print(f"  ↑ {z.name} -> {new_fname} (dry-run)")
+        else:
+            print(f"  ↑ Atualizando {z.name} -> {new_fname}...")
+            dest = ZIM_DIR / new_fname
+            download_file(new_href, dest)
+            if dest.is_file() and new_fname != z.name:
+                z.unlink(missing_ok=True)
+                updated += 1
+    print(f"Resumo: {updated} arquivo(s) atualizado(s).")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="kb-zim-fetch",
@@ -227,11 +274,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("target", nargs="?", help="Preset (ex: starter, wiki-pt-mini, archwiki), termo de busca ou URL .zim")
     parser.add_argument("--presets", action="store_true", help="Listar presets curados")
     parser.add_argument("--search", metavar="QUERY", help="Apenas buscar no catálogo OPDS sem baixar")
+    parser.add_argument("--update", action="store_true", help="Verificar e atualizar ZIMs instalados em /var/srv/kb/zim")
     parser.add_argument("--lang", default="", help="Filtro de idioma ISO 639-3 (ex: por, eng)")
     parser.add_argument("--limit", type=int, default=8, help="Limite de resultados na busca")
     parser.add_argument("--dry-run", action="store_true", help="Mostrar URL e destino sem baixar")
     args = parser.parse_args(argv)
 
+    if args.update:
+        return cmd_update(args.dry_run)
     if args.presets or (not args.target and not args.search):
         return cmd_presets()
     if args.search:
