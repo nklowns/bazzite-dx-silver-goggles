@@ -28,7 +28,12 @@ if [[ -e "$FILE" ]]; then
 fi
 
 for size in 16G 8G 4G 2G; do
-	for _ in 1 2 3 4 5 6; do
+	case "$size" in
+	16G) tries=3 ;;  # single-device fs: first attempt always wins; multi-device rarely fits 16G
+	8G) tries=10 ;;  # measured: 6th attempt on the G15's two-device fs
+	*) tries=6 ;;
+	esac
+	for _ in $(seq 1 "$tries"); do
 		rm -f "$FILE"
 		btrfs filesystem mkswapfile --size "$size" "$FILE" >/dev/null 2>&1 || continue
 		out="$(btrfs inspect-internal map-swapfile "$FILE" 2>&1 || true)"
