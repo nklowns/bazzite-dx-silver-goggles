@@ -39,7 +39,7 @@ Environment=OPENZIM_MCP_HOST=0.0.0.0
 Environment=OPENZIM_MCP_PORT=8000
 Environment=OPENZIM_MCP_TOOL_MODE=advanced
 Environment=OPENZIM_MCP_INSECURE_DISABLE_AUTH=1
-Environment=OPENZIM_MCP_ALLOWED_HOSTS=["localhost","127.0.0.1","openzim-mcp","kb_openzim_mcp"]
+Environment='OPENZIM_MCP_ALLOWED_HOSTS=["localhost","127.0.0.1","openzim-mcp","kb_openzim_mcp"]'
 
 [Service]
 Restart=on-failure
