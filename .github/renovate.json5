@@ -65,10 +65,11 @@
   ],
   packageRules: [
     {
-      description: 'Never automerge the gpu-unlock pin: upstream 2.0 dropped this GPU (Zagitta/gpu-unlock#212)',
+      description: 'Hold the gpu-unlock pin: upstream 2.0 rebuilt the allowlist in recipes.c and dropped this laptop GPU (GA106M 0x2520/0x2560, Zagitta/gpu-unlock#212, #329). PR #394 (accept cards by address) is still open; every bump since has failed scripts/verify-gpu-unlock-source.sh. Re-enable when that guard passes on a newer ref.',
       matchPackageNames: [
         'Zagitta/gpu-unlock',
       ],
+      enabled: false,
       automerge: false,
     },
     {
