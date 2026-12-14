@@ -6,7 +6,7 @@
 # to /usr/libexec/dx-svc. Domain-specific ZIM management lives here.
 # ==============================================================================
 
-# Gerenciar Knowledge Base offline (chat/kiwix/maps/openzim-mcp). Opções: status | up [svc] | down [svc] | restart [svc] | logs <svc> | remote <on|off|status> [svc] | boot <on|off|status> <svc> | prefetch [svc] | zim-sync | zim-list | zim-fetch [preset|query|url] | maps-fetch [url]
+# Gerenciar Knowledge Base offline (chat/kiwix/maps/openzim-mcp). Opções: status | up [svc] | down [svc] | restart [svc] | logs <svc> | remote <on|off|status> [svc] | boot <on|off|status> <svc> | prefetch [svc] | zim-sync | zim-list | zim-fetch [preset|query|url] | maps-fetch [url] | verify-e2e
 [group('services')]
 kb ACTION="" *ARGS:
     #!/usr/bin/env bash
@@ -23,7 +23,7 @@ kb ACTION="" *ARGS:
     if [[ -z "$OPT" ]]; then
         if [[ -t 0 && -t 1 ]] && command -v ugum >/dev/null 2>&1; then
             OPT="$(ugum choose --header "Knowledge Base (KB Stack):" \
-                "status" "up" "down" "restart" "logs" "remote" "boot" "prefetch" "zim-fetch" "zim-sync" "zim-list" "maps-fetch")" || exit 0
+                "status" "up" "down" "restart" "logs" "remote" "boot" "prefetch" "zim-fetch" "zim-sync" "zim-list" "maps-fetch" "verify-e2e")" || exit 0
         else
             OPT="status"
         fi
@@ -130,8 +130,38 @@ kb ACTION="" *ARGS:
             fi
         fi
         ;;
+    verify-e2e)
+        rc=0
+        echo "=== 🔍 KB Stack E2E Verification ==="
+        check_step() {
+            local label="$1"
+            shift
+            if "$@" >/dev/null 2>&1; then
+                printf '  ✔ %s\n' "$label"
+            else
+                printf '  ❌ %s\n' "$label" >&2
+                rc=1
+            fi
+        }
+        check_step "kb-chat (:61380) /health" curl -sf -m 5 http://127.0.0.1:61380/health
+        check_step "kb-kiwix (:61381) OPDS catalog" curl -sf -m 5 http://127.0.0.1:61381/catalog/v2/entries
+        check_step "kb-maps (:61382) /health" curl -sf -m 5 http://127.0.0.1:61382/health
+        check_step "kb-openzim-mcp (:61388) /healthz" curl -sf -m 5 http://127.0.0.1:61388/healthz
+        check_step "kb-openzim-mcp remote hard-refused (local-only)" bash -c "! '$DX_SVC' remote on openzim-mcp 2>/dev/null"
+        if podman container exists kb_chat 2>/dev/null; then
+            check_step "kb_chat -> openzim-mcp:8000/healthz (dx_stack)" \
+                podman exec kb_chat python3 -c "import urllib.request; urllib.request.urlopen('http://openzim-mcp:8000/healthz', timeout=5)"
+            check_step "kb_chat -> kiwix:8080/ (dx_stack)" \
+                podman exec kb_chat python3 -c "import urllib.request; urllib.request.urlopen('http://kiwix:8080/', timeout=5)"
+            if systemctl --user is-active --quiet llama-swap.service 2>/dev/null; then
+                check_step "kb_chat -> llama:8080/v1/models (dx_stack)" \
+                    podman exec kb_chat python3 -c "import urllib.request; urllib.request.urlopen('http://llama:8080/v1/models', timeout=5)"
+            fi
+        fi
+        exit "$rc"
+        ;;
     help | -h | --help)
-        echo "Uso: ujust kb <status|up [svc]|down [svc]|restart [svc]|logs <svc>|remote <on|off|status> [svc]|boot <on|off|status> <svc>|prefetch [svc]|zim-fetch [preset|query|url]|zim-sync|zim-list|maps-fetch [url]>"
+        echo "Uso: ujust kb <status|up [svc]|down [svc]|restart [svc]|logs <svc>|remote <on|off|status> [svc]|boot <on|off|status> <svc>|prefetch [svc]|zim-fetch [preset|query|url]|zim-sync|zim-list|maps-fetch [url]|verify-e2e>"
         ;;
     *)
         echo "❌ Ação desconhecida para kb: '$OPT'" >&2

@@ -50,6 +50,18 @@
       packageNameTemplate: 'https://github.com/Zagitta/gpu-unlock',
       datasourceTemplate: 'git-refs',
     },
+    {
+      customType: 'regex',
+      description: 'Track pinned go-pmtiles image in kb-maps-fetch regional PMTiles extractor',
+      managerFilePatterns: [
+        '/^files\\/system\\/usr\\/bin\\/kb-maps-fetch$/',
+      ],
+      matchStrings: [
+        '"(?<depName>ghcr\\.io/protomaps/go-pmtiles):(?<currentValue>v[0-9.]+)"\\s*"@(?<currentDigest>sha256:[a-f0-9]+)"',
+      ],
+      datasourceTemplate: 'docker',
+      versioningTemplate: 'docker',
+    },
   ],
   packageRules: [
     {
@@ -146,6 +158,7 @@
         'files/system/etc/containers/systemd/users/mesh-trawl.container',
         'files/system/etc/containers/systemd/users/mesh-i2pd.container',
         'files/system/etc/containers/systemd/users/mesh-recoll.container',
+        'files/system/etc/containers/systemd/users/mesh-warp.container',
         'files/system/etc/containers/systemd/users/lightpanda.container',
       ],
       matchUpdateTypes: [
@@ -268,6 +281,23 @@
       allowedVersions: '/^\\d+\\.\\d+\\.\\d+$/',
       sourceUrl: 'https://github.com/cameronrye/openzim-mcp',
       changelogUrl: 'https://github.com/cameronrye/openzim-mcp/releases',
+    },
+    {
+      description: 'Links: Cloudflare WARP container (opt-in secondary egress)',
+      matchPackageNames: [
+        'docker.io/caomingjun/warp',
+      ],
+      sourceUrl: 'https://github.com/cmj2002/warp-docker',
+      changelogUrl: 'https://github.com/cmj2002/warp-docker/releases',
+    },
+    {
+      description: 'Links: Protomaps go-pmtiles (regional PMTiles extractor)',
+      matchPackageNames: [
+        'ghcr.io/protomaps/go-pmtiles',
+      ],
+      allowedVersions: '/^v\\d+\\.\\d+\\.\\d+$/',
+      sourceUrl: 'https://github.com/protomaps/go-pmtiles',
+      changelogUrl: 'https://github.com/protomaps/go-pmtiles/releases',
     },
     {
       description: 'Links: Lightpanda browser',

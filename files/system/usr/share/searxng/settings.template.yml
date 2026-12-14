@@ -375,7 +375,8 @@ engines:
 
   - name: torch
     disabled: true
-    # Default upstream onion engine fails registration without global using_tor_proxy; ahmia covers :!onions.
+    inactive: true
+    # Default upstream onion engine fails registration without global using_tor_proxy; inactive skips loading it.
 
   # ==========================================
   # ESFERA 7: WEB HISTÓRICA & ARQUIVOS (:!archive)

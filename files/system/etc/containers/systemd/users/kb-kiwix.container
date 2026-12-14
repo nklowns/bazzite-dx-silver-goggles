@@ -32,6 +32,13 @@ ReadOnly=true
 
 Exec=--library --monitorLibrary /data/library.xml
 
+HealthCmd=wget -q --spider http://127.0.0.1:8080/ || exit 1
+HealthInterval=30s
+HealthTimeout=5s
+HealthStartPeriod=15s
+HealthRetries=3
+Notify=healthy
+
 [Service]
 Restart=on-failure
 TimeoutStartSec=120

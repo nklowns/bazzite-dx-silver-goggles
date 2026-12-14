@@ -41,6 +41,13 @@ Environment=OPENZIM_MCP_TOOL_MODE=advanced
 Environment=OPENZIM_MCP_INSECURE_DISABLE_AUTH=1
 Environment='OPENZIM_MCP_ALLOWED_HOSTS=["localhost","127.0.0.1","openzim-mcp","kb_openzim_mcp"]'
 
+HealthCmd=python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"
+HealthInterval=30s
+HealthTimeout=5s
+HealthStartPeriod=15s
+HealthRetries=3
+Notify=healthy
+
 [Service]
 Restart=on-failure
 TimeoutStartSec=120

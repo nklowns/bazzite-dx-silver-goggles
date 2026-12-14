@@ -20,9 +20,18 @@ Network=dx-stack.network
 NetworkAlias=tor
 Exec=tor --SocksPort 0.0.0.0:9050 --HTTPTunnelPort 0.0.0.0:9080
 
+# Resource bounds per Workstation & Gaming Policy
+Memory=512M
+
 # Loopback binding per workstation security policy
 PublishPort=127.0.0.1:9050:9050
 PublishPort=127.0.0.1:9080:9080
+
+HealthCmd=nc -z 127.0.0.1 9050 || exit 1
+HealthInterval=10s
+HealthTimeout=5s
+HealthStartPeriod=20s
+HealthRetries=6
 
 [Service]
 Restart=on-failure

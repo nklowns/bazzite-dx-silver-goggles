@@ -74,6 +74,13 @@ Environment=SCARF_NO_ANALYTICS=true
 Environment=DO_NOT_TRACK=true
 Environment=ANONYMIZED_TELEMETRY=false
 
+HealthCmd=curl -sf http://127.0.0.1:8080/health || exit 1
+HealthInterval=15s
+HealthTimeout=5s
+HealthStartPeriod=45s
+HealthRetries=6
+Notify=healthy
+
 [Service]
 Restart=on-failure
 TimeoutStartSec=300

@@ -9,8 +9,8 @@
 
 [Unit]
 Description=SearXNG Metasearch Engine (Agent Mesh)
-StartLimitIntervalSec=300
-StartLimitBurst=5
+StartLimitIntervalSec=600
+StartLimitBurst=8
 Wants=mesh-redis.service mesh-tor.service mesh-trawl.service
 After=mesh-redis.service mesh-tor.service mesh-trawl.service
 
@@ -19,6 +19,9 @@ Image=docker.io/searxng/searxng:latest@sha256:2c7656ab9a5f6d50783c9345174d126c07
 ContainerName=mesh_searxng
 Network=dx-stack.network
 NetworkAlias=searxng
+
+# Resource bounds per Workstation & Gaming Policy
+Memory=1G
 
 # Loopback binding per workstation security policy
 PublishPort=127.0.0.1:61387:8080
@@ -36,10 +39,12 @@ Environment=SSL_CERT_FILE=/etc/searxng/ca-bundle.crt
 HealthCmd=wget -q --spider http://localhost:8080/healthz || exit 1
 HealthInterval=30s
 HealthTimeout=10s
+HealthStartPeriod=45s
 HealthRetries=3
 Notify=healthy
 
 [Service]
 ExecStartPre=/usr/libexec/agent-mesh-bootstrap-env
 Restart=on-failure
+RestartSec=10s
 TimeoutStartSec=300

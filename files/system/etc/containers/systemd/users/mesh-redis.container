@@ -8,6 +8,7 @@ StartLimitBurst=5
 Image=docker.io/library/redis:7-alpine@sha256:e4ee3e03ce8f75471f40937a7c6b2b0e500390b6812fcdf5cb32c01295ded446
 ContainerName=mesh_redis
 Network=dx-stack.network
+Memory=512M
 # Consumers (mesh-searxng DB 1, mesh-trawl DB 2) resolve redis://redis:6379.
 NetworkAlias=redis
 
