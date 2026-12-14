@@ -6,8 +6,13 @@
 # systemd tries to activate it.
 Description=Create the /var swapfile with single-device btrfs extents
 Documentation=https://github.com/nklowns/bazzite-dx-silver-goggles
+# Order strictly after /var is mounted, NOT after local-fs.target:
+# tmp.mount (part of local-fs.target) orders After=swap.target, so After=local-fs.target +
+# Before=swap.target forms an ordering cycle that causes systemd to drop tmp.mount/start and
+# leave /tmp mislabeled as tmpfs_t (breaking rootless Podman pasta SELinux mounton).
 DefaultDependencies=no
-After=local-fs.target
+RequiresMountsFor=/var
+After=var.mount
 Before=swap.target
 
 [Service]
