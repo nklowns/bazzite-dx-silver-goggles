@@ -170,9 +170,12 @@ test_tmpfiles_srv_contract() {
 	grep -qxF '/var/srv/audio/tts/models' <<<"$list"
 	grep -qxF '/var/srv/llama/gguf' <<<"$list"
 	grep -qxF '/var/srv/redis' <<<"$list"
+	grep -qxF '/var/srv/kb/zim' <<<"$list"
+	grep -qxF '/var/srv/kb/maps' <<<"$list"
+	grep -qxF '/var/srv/kb/chat' <<<"$list"
 }
 
-assert_ok "tmpfiles.d: declares /var/srv +C targets for llama, redis, visual & audio" test_tmpfiles_srv_contract
+assert_ok "tmpfiles.d: declares /var/srv +C targets for llama, redis, kb, visual & audio" test_tmpfiles_srv_contract
 
 echo "Result: ${pass} passed, ${fail} failed."
 [[ "$fail" -eq 0 ]]

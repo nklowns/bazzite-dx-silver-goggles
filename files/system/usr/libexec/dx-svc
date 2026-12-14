@@ -8,7 +8,7 @@
 #
 # Policy:
 #   - START, NOT ENABLE by default (lingering is enabled on this host).
-#   - Never exposes llama-swap (:61383) over Tailscale.
+#   - Never exposes local-only unauthenticated endpoints (llama-swap :61383, kb-openzim-mcp :61388) over Tailscale.
 #   - Never runs `podman system prune -a`; prune is strictly allowlisted to Quadlet repos.
 set -euo pipefail
 
@@ -39,8 +39,8 @@ usage() {
 		  offline [on|off|status]        Ativar/desativar modo offline (HF_HUB_OFFLINE=1)
 		  prune [--apply] [--gguf]       Podar containers/imagens órfãs da allowlist; GGUFs só se status=retired no catálogo
 
-		Grupos aceitos como alvo: all, gpu, mesh, aistudio
-		Apelidos: visual, audio, llama, redis, searxng, vane, recoll, tor, i2p, trawl, warp, lightpanda
+		Grupos aceitos como alvo: all, gpu, mesh, kb, aistudio
+		Apelidos: visual, audio, llama, redis, searxng, vane, recoll, tor, i2p, trawl, warp, lightpanda, kb-chat, kiwix, maps, openzim-mcp
 	EOF
 	exit 2
 }
@@ -66,6 +66,10 @@ short_name() {
 	aistudio-visual) echo "visual" ;;
 	aistudio-audio) echo "audio" ;;
 	llama-swap) echo "llama" ;;
+	kb-chat) echo "kb-chat" ;;
+	kb-kiwix) echo "kiwix" ;;
+	kb-maps) echo "maps" ;;
+	kb-openzim-mcp) echo "openzim-mcp" ;;
 	mesh-redis) echo "redis" ;;
 	mesh-searxng) echo "searxng" ;;
 	mesh-vane) echo "vane" ;;
@@ -85,6 +89,10 @@ resolve_unit() {
 	visual | comfyui | aistudio-visual) mapped="aistudio-visual" ;;
 	audio | tts | voicestudio | aistudio-audio) mapped="aistudio-audio" ;;
 	llama | llm | llama-swap) mapped="llama-swap" ;;
+	kb-chat | chat | open-webui | webui) mapped="kb-chat" ;;
+	kb-kiwix | kiwix) mapped="kb-kiwix" ;;
+	kb-maps | maps | martin) mapped="kb-maps" ;;
+	kb-openzim-mcp | openzim-mcp | openzim) mapped="kb-openzim-mcp" ;;
 	redis | mesh-redis) mapped="mesh-redis" ;;
 	searxng | mesh-searxng) mapped="mesh-searxng" ;;
 	vane | perplexica | mesh-vane) mapped="mesh-vane" ;;
@@ -107,6 +115,9 @@ expand_group() {
 	case "$1" in
 	mesh | agent-mesh)
 		printf '%s\n' mesh-redis mesh-tor mesh-i2pd mesh-trawl mesh-searxng mesh-recoll mesh-vane lightpanda
+		;;
+	kb)
+		printf '%s\n' kb-chat kb-kiwix kb-maps kb-openzim-mcp
 		;;
 	aistudio)
 		printf '%s\n' aistudio-visual aistudio-audio
@@ -147,6 +158,13 @@ unit_is_gpu() {
 	grep -q '^AddDevice=nvidia\.com/gpu' "$(unit_file "$1")" 2>/dev/null
 }
 
+unit_is_local_only() {
+	case "$1" in
+	llama-swap | kb-openzim-mcp) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
 unit_state() {
 	local st
 	st="$(systemctl --user is-active "${1}.service" 2>/dev/null | head -n1 || true)"
@@ -185,7 +203,7 @@ pick_unit() {
 			continue
 		fi
 		if [[ "$filter" == "remote" ]]; then
-			[[ "$u" == "llama-swap" ]] && continue
+			unit_is_local_only "$u" && continue
 			local p
 			p="$(unit_primary_port "$u")"
 			[[ -n "$p" && "$p" -ge 61300 && "$p" -le 61399 ]] || continue
@@ -232,7 +250,7 @@ cmd_status() {
 				listen="fechada"
 			fi
 			printf '%-14s %s\n' "porta ${port}:" "$listen"
-			if [[ "$port" -ge 61300 && "$port" -le 61399 && "$u" != "llama-swap" ]]; then
+			if [[ "$port" -ge 61300 && "$port" -le 61399 ]] && ! unit_is_local_only "$u"; then
 				serve_st="$("$SERVE_BIN" status "$port" "$port" http 2>/dev/null || echo "absent")"
 				printf '%-14s %s\n' "tailnet:" "$serve_st"
 				if [[ "$serve_st" == "ok" ]]; then
@@ -265,9 +283,9 @@ cmd_status() {
 		else
 			lb="-"
 		fi
-		if [[ -n "$port" && "$port" -ge 61300 && "$port" -le 61399 && "$u" != "llama-swap" ]]; then
+		if [[ -n "$port" && "$port" -ge 61300 && "$port" -le 61399 ]] && ! unit_is_local_only "$u"; then
 			tailnet="$("$SERVE_BIN" status "$port" "$port" http 2>/dev/null || echo "absent")"
-		elif [[ "$u" == "llama-swap" ]]; then
+		elif unit_is_local_only "$u"; then
 			tailnet="local-only"
 		else
 			tailnet="-"
@@ -331,6 +349,37 @@ _pre_start_hook() {
 		if [[ -e "$LLAMA_CFG" ]] && ! systemctl --user is-active --quiet llama-swap.service; then
 			echo "→ Iniciando dependência llama-swap..."
 			systemctl --user start llama-swap.service
+		fi
+		;;
+	kb-chat)
+		if [[ ! -d /var/srv/kb/chat ]]; then
+			echo "❌ /var/srv/kb/chat não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
+			return 1
+		fi
+		if [[ -e "$LLAMA_CFG" ]] && ! systemctl --user is-active --quiet llama-swap.service; then
+			echo "→ Iniciando dependência llama-swap..."
+			systemctl --user start llama-swap.service
+		fi
+		;;
+	kb-kiwix)
+		if [[ ! -d /var/srv/kb/zim ]]; then
+			echo "❌ /var/srv/kb/zim não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
+			return 1
+		fi
+		if [[ ! -f /var/srv/kb/zim/library.xml ]]; then
+			printf '<library version="1.0"></library>\n' >/var/srv/kb/zim/library.xml
+		fi
+		;;
+	kb-maps)
+		if [[ ! -d /var/srv/kb/maps ]]; then
+			echo "❌ /var/srv/kb/maps não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
+			return 1
+		fi
+		;;
+	kb-openzim-mcp)
+		if [[ ! -d /var/srv/kb/zim ]]; then
+			echo "❌ /var/srv/kb/zim não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
+			return 1
 		fi
 		;;
 	mesh-recoll)
@@ -442,7 +491,7 @@ _stop_one() {
 	local u="$1"
 	systemctl --user stop "${u}.service" 2>/dev/null || true
 	echo "🛑 $(short_name "$u") parado."
-	if [[ "$u" == "mesh-vane" ]] && systemctl --user is-active --quiet llama-swap.service 2>/dev/null; then
+	if [[ "$u" == "mesh-vane" || "$u" == "kb-chat" ]] && systemctl --user is-active --quiet llama-swap.service 2>/dev/null; then
 		echo "💡 llama-swap ainda está ativo (pode estar segurando VRAM). Para liberar: ujust llama unload ou ujust svc down llama"
 	fi
 }
@@ -532,8 +581,10 @@ cmd_remote() {
 	local u
 	u="$(resolve_unit "$target")"
 
-	if [[ "$u" == "llama-swap" ]]; then
-		echo "❌ llama-swap (:61383) não possui autenticação e nunca deve ser exposto no tailnet." >&2
+	if unit_is_local_only "$u"; then
+		local lp
+		lp="$(unit_primary_port "$u")"
+		echo "❌ $(short_name "$u") (:${lp:-local}) não possui autenticação e nunca deve ser exposto no tailnet." >&2
 		exit 1
 	fi
 

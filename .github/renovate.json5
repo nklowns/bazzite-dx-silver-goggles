@@ -162,6 +162,24 @@
       commitMessagePrefix: 'chore(deps-mesh): ',
     },
     {
+      description: 'Auto-update and batch Knowledge Base containers in Quadlet units (all pinned to release tags so minor/patch bumps carry release notes)',
+      matchFileNames: [
+        'files/system/etc/containers/systemd/users/kb-*.container',
+      ],
+      matchUpdateTypes: [
+        'digest',
+        'pinDigest',
+        'minor',
+        'patch',
+      ],
+      pinDigests: true,
+      groupName: 'Knowledge Base container digests',
+      schedule: [
+        'before 6am on monday',
+      ],
+      commitMessagePrefix: 'chore(deps-kb): ',
+    },
+    {
       description: 'Auto-update MediaMTX video router container in Quadlet unit (pinned to a release tag so minor/patch bumps carry release notes)',
       matchFileNames: [
         'files/system/etc/containers/systemd/users/mediamtx.container',
@@ -215,6 +233,42 @@
     // does not exist upstream (e.g. llama-swap `unified-cuda13-280` vs release
     // `v280`) fails the version match for the same reason. The changelog link
     // is the part that always works, so every image gets one.
+    {
+      description: 'Links: Kiwix Serve (kiwix-tools release tag matches Docker tag 1:1)',
+      matchPackageNames: [
+        'ghcr.io/kiwix/kiwix-serve',
+      ],
+      allowedVersions: '/^\\d+\\.\\d+\\.\\d+$/',
+      sourceUrl: 'https://github.com/kiwix/kiwix-tools',
+      changelogUrl: 'https://github.com/kiwix/kiwix-tools/releases',
+    },
+    {
+      description: 'Links: Open WebUI slim (track vX.Y.Z-slim only; full/cuda/ollama builds are excluded)',
+      matchPackageNames: [
+        'ghcr.io/open-webui/open-webui',
+      ],
+      allowedVersions: '/^v\\d+\\.\\d+\\.\\d+-slim$/',
+      sourceUrl: 'https://github.com/open-webui/open-webui',
+      changelogUrl: 'https://github.com/open-webui/open-webui/releases',
+    },
+    {
+      description: 'Links: MapLibre Martin (track X.Y.Z semver tags; release tags are martin-vX.Y.Z)',
+      matchPackageNames: [
+        'ghcr.io/maplibre/martin',
+      ],
+      allowedVersions: '/^\\d+\\.\\d+\\.\\d+$/',
+      sourceUrl: 'https://github.com/maplibre/martin',
+      changelogUrl: 'https://github.com/maplibre/martin/releases',
+    },
+    {
+      description: 'Links: OpenZIM MCP (track X.Y.Z semver tags matching vX.Y.Z releases)',
+      matchPackageNames: [
+        'ghcr.io/cameronrye/openzim-mcp',
+      ],
+      allowedVersions: '/^\\d+\\.\\d+\\.\\d+$/',
+      sourceUrl: 'https://github.com/cameronrye/openzim-mcp',
+      changelogUrl: 'https://github.com/cameronrye/openzim-mcp/releases',
+    },
     {
       description: 'Links: Lightpanda browser',
       matchPackageNames: [

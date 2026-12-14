@@ -1,0 +1,58 @@
+# Open WebUI — Local Chat, RAG & MCP Frontend (KB Stack)
+#
+# Slim image (no bundled HuggingFace Whisper/sentence-transformers weights): delegates
+# both chat inference and RAG embeddings to llama-swap (http://llama:8080/v1) over
+# dx-stack.network. Ollama API is explicitly disabled (ENABLE_OLLAMA_API=false).
+# Optional web search uses Agent Mesh SearXNG (http://searxng:8080) when active;
+# neither llama-swap nor SearXNG is a hard systemd dependency.
+# Loopback publication on 127.0.0.1:61380; remote exposure via `ujust kb remote on chat`.
+#
+# [Install] is omitted on purpose: preserves Boot Impact Policy under user lingering.
+# Started on demand via `ujust kb up chat` or `ujust svc up kb`.
+
+[Unit]
+Description=Open WebUI Local Chat & RAG Frontend (KB Stack)
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Container]
+Image=ghcr.io/open-webui/open-webui:v0.14.0-slim@sha256:a1f53f3eef2c36ea9881940691eeed6a99fea48288485b78a8d3eba860814a1e
+ContainerName=kb_chat
+Network=dx-stack.network
+NetworkAlias=kb-chat
+
+# Resource bounds per Workstation & Gaming Policy
+Memory=1.5G
+
+# Loopback binding in reserved DX range 61300-61399
+PublishPort=127.0.0.1:61380:8080
+
+Volume=/var/srv/kb/chat:/app/backend/data:Z
+
+# Pure llama-swap OpenAI backend — Ollama disabled
+Environment=ENABLE_OLLAMA_API=false
+Environment=OPENAI_API_BASE_URL=http://llama:8080/v1
+Environment=OPENAI_API_KEY=llama-local
+
+# RAG embeddings via llama-swap CPU embedding model (zero HF Hub downloads)
+Environment=RAG_EMBEDDING_ENGINE=openai
+Environment=RAG_OPENAI_API_BASE_URL=http://llama:8080/v1
+Environment=RAG_OPENAI_API_KEY=llama-local
+Environment=RAG_EMBEDDING_MODEL=nomic-embed-text:v1.5
+
+# Optional web search via Agent Mesh SearXNG on dx-stack.network
+Environment=ENABLE_WEB_SEARCH=true
+Environment=WEB_SEARCH_ENGINE=searxng
+Environment=SEARXNG_QUERY_URL=http://searxng:8080/search?q=<query>
+
+# Air-gap / privacy defaults (single-user loopback/tailnet workstation)
+Environment=WEBUI_AUTH=false
+Environment=OFFLINE_MODE=true
+Environment=ENABLE_COMMUNITY_SHARING=false
+Environment=SCARF_NO_ANALYTICS=true
+Environment=DO_NOT_TRACK=true
+Environment=ANONYMIZED_TELEMETRY=false
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=300

@@ -1,0 +1,46 @@
+# OpenZIM MCP — Streamable HTTP MCP Server over Offline ZIM Archives (KB Stack)
+#
+# Exposes 8 lean tools (advanced mode, <25KB schema) over /var/srv/kb/zim via
+# Streamable HTTP at http://127.0.0.1:61388/mcp (and http://openzim-mcp:8000/mcp
+# inside dx-stack.network for Open WebUI / agents).
+#
+# Security: OPENZIM_MCP_INSECURE_DISABLE_AUTH=1 relies strictly on the loopback
+# bind (127.0.0.1:61388) and closed container bridge. dx-svc hard-refuses exposing
+# this unit over Tailscale Serve (local-only, same policy as llama-swap).
+#
+# [Install] is omitted on purpose: preserves Boot Impact Policy under user lingering.
+# Started on demand via `ujust kb up openzim-mcp` or `ujust svc up kb`.
+
+[Unit]
+Description=OpenZIM MCP Streamable HTTP Server (KB Stack)
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Container]
+Image=ghcr.io/cameronrye/openzim-mcp:3.5.2@sha256:ea83df75302fb2f6bba56cfa5e066c4914fcdafde2a005d11d0f3f45a2d6a6e6
+ContainerName=kb_openzim_mcp
+Network=dx-stack.network
+NetworkAlias=openzim-mcp
+
+# Resource bounds per Workstation & Gaming Policy
+Memory=512M
+
+# Loopback binding in reserved DX range 61300-61399 (local-only; never exposed on tailnet)
+PublishPort=127.0.0.1:61388:8000
+
+# Shared read-only ZIM directory (also mounted by kb-kiwix; no :Z — labeled
+# container_file_t by bazzite-dx-groups).
+Volume=/var/srv/kb/zim:/data:ro
+ReadOnly=true
+Tmpfs=/tmp:rw,noexec,nosuid,size=64m
+
+Environment=OPENZIM_MCP_TRANSPORT=http
+Environment=OPENZIM_MCP_HOST=0.0.0.0
+Environment=OPENZIM_MCP_PORT=8000
+Environment=OPENZIM_MCP_TOOL_MODE=advanced
+Environment=OPENZIM_MCP_INSECURE_DISABLE_AUTH=1
+Environment=OPENZIM_MCP_ALLOWED_HOSTS=["localhost","127.0.0.1","openzim-mcp","kb_openzim_mcp"]
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=120

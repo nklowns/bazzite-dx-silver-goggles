@@ -1,0 +1,36 @@
+# MapLibre Martin — Offline PMTiles & MBTiles Vector/Raster Tile Server (KB Stack)
+#
+# Serves any .pmtiles / .mbtiles archives placed under /var/srv/kb/maps.
+# Starts cleanly even when /var/srv/kb/maps is empty.
+# Loopback publication on 127.0.0.1:61382; remote exposure via `ujust kb remote on maps`.
+#
+# [Install] is omitted on purpose: preserves Boot Impact Policy under user lingering.
+# Started on demand via `ujust kb up maps` or `ujust svc up kb`.
+
+[Unit]
+Description=MapLibre Martin Offline Tile Server (KB Stack)
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Container]
+Image=ghcr.io/maplibre/martin:2.1.0@sha256:9c65d7f9cff64805d9cc0a1e7d36ce37e5ed525949d1c9a1ea19f8dcbc7d1493
+ContainerName=kb_maps
+Network=dx-stack.network
+NetworkAlias=maps
+
+# Resource bounds per Workstation & Gaming Policy
+Memory=512M
+
+# Loopback binding in reserved DX range 61300-61399
+PublishPort=127.0.0.1:61382:3000
+
+# Read-only tile archives (labeled container_file_t by bazzite-dx-groups)
+Volume=/var/srv/kb/maps:/maps:ro
+ReadOnly=true
+
+# Web UI enabled for pasta/loopback proxy connections; host publish remains 127.0.0.1-only
+Exec=--webui enable-for-all /maps
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=120

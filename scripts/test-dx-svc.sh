@@ -34,6 +34,12 @@ Image=docker.io/searxng/searxng:latest@sha256:0000000000000000000000000000000000
 PublishPort=127.0.0.1:61387:8080
 EOF
 
+cat >"${TMP}/units/kb-openzim-mcp.container" <<'EOF'
+[Container]
+Image=ghcr.io/cameronrye/openzim-mcp:3.5.2@sha256:0000000000000000000000000000000000000000000000000000000000000004
+PublishPort=127.0.0.1:61388:8000
+EOF
+
 # Seed synthetic GGUFs + llama-swap config + catalog.
 # Classification is catalog-driven: only status=retired is removable; candidate/promoted and
 # files outside the catalog must survive a --apply --gguf.
@@ -111,6 +117,11 @@ t_llama_local() {
 	out="$("$DX_SVC" status)"
 	grep "llama" <<<"$out" | grep -q "local-only"
 }
+t_openzim_local() {
+	local out
+	out="$("$DX_SVC" status)"
+	grep "openzim-mcp" <<<"$out" | grep -q "local-only"
+}
 t_gpu_tag() {
 	local out
 	out="$("$DX_SVC" status)"
@@ -120,10 +131,12 @@ t_gpu_tag() {
 assert_ok "status table renders all synthetic units" t_status_table
 assert_ok "status resolves alias 'audio' -> aistudio-audio.service" t_alias_audio
 assert_ok "llama-swap marked local-only in status table" t_llama_local
+assert_ok "kb-openzim-mcp marked local-only in status table" t_openzim_local
 assert_ok "GPU tag detected from AddDevice=nvidia.com/gpu" t_gpu_tag
 
-# 2. Security: llama-swap remote exposure must be refused
+# 2. Security: unauthenticated local-only endpoints must be refused remote exposure
 assert_fail "remote on llama is hard-refused (port 61383 has no auth)" "$DX_SVC" remote on llama
+assert_fail "remote on openzim-mcp is hard-refused (port 61388 has no auth)" "$DX_SVC" remote on openzim-mcp
 
 # 3. Unknown service fails cleanly
 assert_fail "unknown service returns non-zero" "$DX_SVC" status nonexistent-svc

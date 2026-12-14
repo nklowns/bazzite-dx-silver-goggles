@@ -418,6 +418,8 @@ ConfigureSrvStorage() {
 
 	# 2. Backup exclusions (CACHEDIR.TAG) for bulk re-downloadable content
 	_EnsureCacheDirTag "/var/srv/llama/gguf" "llama-swap GGUF weights (re-downloadable via llama-models-fetch)."
+	_EnsureCacheDirTag "/var/srv/kb/zim" "Kiwix offline ZIM archives (re-downloadable from library.kiwix.org)."
+	_EnsureCacheDirTag "/var/srv/kb/maps" "MapLibre Martin offline PMTiles/MBTiles archives (re-downloadable)."
 	_EnsureCacheDirTag "/var/srv/visual" "AI Studio Visual offline content (model weights, checkpoints, LoRAs)."
 	_EnsureCacheDirTag "/var/srv/audio" "AI Audio Studio offline content (TTS/STT ONNX models, MusicGen, voices)."
 

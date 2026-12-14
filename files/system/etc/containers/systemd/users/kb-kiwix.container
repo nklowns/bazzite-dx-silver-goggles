@@ -1,0 +1,37 @@
+# Kiwix Serve — Offline ZIM Archive Server (Wikipedia, docs, Stack Exchange, etc.)
+#
+# Part of the modular offline Knowledge Base stack on the shared dx-stack OCI network.
+# Monitors /data/library.xml (--monitorLibrary) so adding ZIM files via `ujust kb zim-sync`
+# hot-reloads without restarting the container.
+# Loopback publication on 127.0.0.1:61381; remote exposure via `ujust kb remote on kiwix`.
+#
+# [Install] is omitted on purpose: preserves Boot Impact Policy under user lingering.
+# Started on demand via `ujust kb up kiwix` or `ujust svc up kb`.
+
+[Unit]
+Description=Kiwix Offline ZIM Library Server (KB Stack)
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Container]
+Image=ghcr.io/kiwix/kiwix-serve:3.8.2@sha256:e478554a9920412eeb5ce1d73f24e4b28445ebed233187cdd03c623c32be46a5
+ContainerName=kb_kiwix
+Network=dx-stack.network
+NetworkAlias=kiwix
+
+# Resource bounds per Workstation & Gaming Policy
+Memory=512M
+
+# Loopback binding in reserved DX range 61300-61399
+PublishPort=127.0.0.1:61381:8080
+
+# Shared read-only ZIM directory (also mounted by kb-openzim-mcp; no :Z — labeled
+# container_file_t by bazzite-dx-groups).
+Volume=/var/srv/kb/zim:/data:ro
+ReadOnly=true
+
+Exec=--library --monitorLibrary /data/library.xml
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=120
