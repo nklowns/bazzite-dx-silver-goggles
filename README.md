@@ -213,33 +213,15 @@ Qdrant, which backs RAG search, is not in the management stack either — it is 
 
 They are **siblings, not nested**. The Command Center resolves the host path behind its own `/app/storage` mount and rewrites every child app's bind to live underneath it, so a database inside `storage/` would be counted as offline content by the disk-usage view and the content browser — and be reachable by a content reset.
 
-GGUF pruning is **catalog-driven**, not "not in the config". `ujust svc prune --gguf` only removes weights whose `status` is `retired` in `~/.config/llama-swap/catalog.json`; `candidate`, `promoted` and anything absent from the catalog are preserved and reported separately. The MTP graft donors and rollback copies are legitimately unreferenced by `config.yaml`, so "unreferenced" was never the same thing as "has no slot".
+GGUF pruning is **catalog-driven**, not "not in the config". `ujust svc prune --gguf` only removes weights whose `status` is `retired` in `~/.config/llama-swap/catalog.json`; `candidate`, `promoted` and anything absent from the catalog are preserved and reported separately. The MTP graft donors and rollback copies are legitimately unreferenced by `config.yaml`, so "unreferenced" was never the same thing as "has no slot". The measured split, the shard rule and the refusal on a missing catalog are in [`docs/STORAGE.md`](./docs/STORAGE.md) §6.
 
-### Disk swap on a multi-device btrfs (measured, not assumed)
+### Disk swap and the two-device btrfs
 
-zram is a **speed** tier (compressed, priority 100), not capacity: when the incompressible set fills it, the next allocation is an OOM kill. A swapfile is the obvious overflow tier, and on this filesystem it **does work** — but only if every extent lands on **one device**. The btrfs docs are explicit:
+`/var` is one btrfs spanning **two partitions of the same NVMe** (`nvme0n1p6` 1.33 TiB + `nvme0n1p2` 500 GiB). That is deliberate: the space is exactly the old Windows partitions (`128 MiB MSR + 500 GiB NTFS + 128 MiB recovery`) recreated as one p2 and added with `btrfs device add`, because `/boot` sits between p2 and p6 and p6 cannot be grown left. `Data,single` across two partitions of one SSD: no RAID, no redundancy to lose either way, and wear leveling is the controller's job for the whole drive.
 
-> filesystem - must be only single device … It is possible to create swapfile on multi-device filesystem as long as the extents are on one device but this cannot be affected by user and depends on free space fragmentation and available unused space for new chunks.
+A swapfile works on this filesystem only when **every extent lands on one device** — the kernel rejects the rest with `swapfile must be on one device`, and `swapon` only says `EINVAL`. The image ships `dx-swapfile-create` (16G → 8G → 4G → 2G, each verified with `btrfs inspect-internal map-swapfile`) and activates the result at `Priority=10` behind zram. Measured on 2026-12-13: 16G and 12G never landed on one device, 8G did on the sixth attempt; **8 GiB is active**.
 
-`/var` here spans two devices (`nvme0n1p6` 1.33 TiB + `nvme0n1p2` 500 GiB), so the allocator is free to spread the file. The first 16 GiB attempt did exactly that:
-
-```
-BTRFS warning (device nvme0n1p6): swapfile must be on one device
-swapon: /var/swap/swapfile: swapon failed: Argumento inválido
-```
-
-`btrfs inspect-internal map-swapfile` names the cause (`ERROR: file stored on multiple devices`); the kernel's `btrfs_swap_activate` compares the device of every extent map. Measured on 2026-12-13, creating → verifying → deleting and retrying:
-
-| size | attempts | result |
-| --- | --- | --- |
-| 16 GiB | 8 | extents on both devices |
-| 12 GiB | 8 | extents on both devices |
-| **8 GiB** | **6** | single-device, `swapon` OK |
-| 4 GiB | 3 | single-device, `swapon` OK |
-
-So the image ships `dx-swapfile-create` (`/usr/libexec/dx-swapfile-create`): it creates **16G → 8G → 4G → 2G**, verifies each with `map-swapfile`, and retries; on a single-device filesystem the first 16 GiB attempt always wins. It runs only when the file is absent or invalid, so a normal boot costs one `map-swapfile` call. `var-swap-swapfile.swap` (`Priority=10`) then activates it through `swap.target`; a missing file means "no single-device allocation fit" and the unit is skipped instead of failed.
-
-Known costs: balance and scrub **skip block groups that contain swapfile extents** (the docs call this amplified impact, "especially discouraged for root filesystem"), and the subvolume holding an active swapfile cannot be snapshotted. Verified live with 8 GiB active behind zram (70 GiB total swap).
+The forensic timeline, the full measurement table, consolidation math (it would take ~300 GiB of deletions and still leave p2 as a separate partition) and the operational runbook are in [`docs/STORAGE.md`](./docs/STORAGE.md).
 
 Three properties are applied declaratively at boot, none of which `tmpfiles.d` can express, so they live in `bazzite-dx-groups`:
 
