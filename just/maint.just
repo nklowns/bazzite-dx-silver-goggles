@@ -66,12 +66,19 @@ check:
     fi
 
     echo "Linting GitHub Actions workflows..."
+    # `:z` (shared relabel), never `:Z`: the private relabel gives each container
+    # its own MCS category, so two containers mounting this repo at the same time
+    # relabel the tree under each other and shellcheck/actionlint fail with
+    # "openBinaryFile: permission denied" for every file. Measured 2026-12-14 by
+    # running two `podman run ... :Z` against the same checkout concurrently:
+    # both failed; with `:z` both passed. That is the flake behind intermittent
+    # `just check` failures (2 of 4 runs on an unchanged tree).
     if command -v actionlint >/dev/null 2>&1; then
       actionlint || rc=1
     elif [[ "${SKIP_NETWORK:-0}" == "1" ]]; then
       echo "SKIP: actionlint not installed and SKIP_NETWORK=1 (offline)."
     elif command -v "${PODMAN}" >/dev/null 2>&1; then
-      ${PODMAN} run --rm -v "$PWD:/repo:Z" -w /repo docker.io/rhysd/actionlint:latest || rc=1
+      ${PODMAN} run --rm -v "$PWD:/repo:ro,z" -w /repo docker.io/rhysd/actionlint:latest || rc=1
     else
       echo "❌ actionlint not available (brew install actionlint or a container engine)." >&2
       rc=1
@@ -85,7 +92,7 @@ check:
     	if [[ "${SKIP_NETWORK:-0}" == "1" ]]; then
     		echo "SKIP: Renovate validation needs the network (SKIP_NETWORK=1)."
     	elif command -v "${PODMAN}" &>/dev/null; then
-    		${PODMAN} run --rm -v "$PWD:/repo:ro,Z" -w /repo \
+    		${PODMAN} run --rm -v "$PWD:/repo:ro,z" -w /repo \
     			ghcr.io/renovatebot/renovate:latest \
     			renovate-config-validator || rc=1
     	elif command -v npx &>/dev/null; then
@@ -253,7 +260,7 @@ lint:
         echo "No Bash/Sh scripts found."
     elif command -v "${PODMAN}" &>/dev/null; then
         printf '%s\n' "${bash_scripts[@]}"
-        ${PODMAN} run --rm -v "$PWD:/mnt:Z" -w /mnt docker.io/koalaman/shellcheck-alpine:v0.11.0 shellcheck "${bash_scripts[@]}"
+        ${PODMAN} run --rm -v "$PWD:/mnt:z" -w /mnt docker.io/koalaman/shellcheck-alpine:v0.11.0 shellcheck "${bash_scripts[@]}"
     elif command -v shellcheck &>/dev/null; then
         printf '%s\n' "${bash_scripts[@]}"
         shellcheck "${bash_scripts[@]}"
@@ -316,7 +323,7 @@ format:
         echo "No Bash/Sh scripts found."
     elif command -v "${PODMAN}" &>/dev/null; then
         printf '%s\n' "${bash_scripts[@]}"
-        ${PODMAN} run --rm -v "$PWD:/mnt:Z" -w /mnt --entrypoint shfmt docker.io/mvdan/shfmt:v3.13.1 -w "${bash_scripts[@]}"
+        ${PODMAN} run --rm -v "$PWD:/mnt:z" -w /mnt --entrypoint shfmt docker.io/mvdan/shfmt:v3.13.1 -w "${bash_scripts[@]}"
     elif command -v shfmt &>/dev/null; then
         printf '%s\n' "${bash_scripts[@]}"
         shfmt --write "${bash_scripts[@]}"
@@ -332,7 +339,7 @@ format:
         echo "No Zsh scripts found."
     elif command -v "${PODMAN}" &>/dev/null; then
         printf '%s\n' "${zsh_scripts[@]}"
-        ${PODMAN} run --rm -v "$PWD:/mnt:Z" -w /mnt --entrypoint shfmt docker.io/mvdan/shfmt:v3.13.1 -ln=zsh -w "${zsh_scripts[@]}"
+        ${PODMAN} run --rm -v "$PWD:/mnt:z" -w /mnt --entrypoint shfmt docker.io/mvdan/shfmt:v3.13.1 -ln=zsh -w "${zsh_scripts[@]}"
     elif command -v shfmt &>/dev/null; then
         printf '%s\n' "${zsh_scripts[@]}"
         shfmt -ln=zsh --write "${zsh_scripts[@]}"
