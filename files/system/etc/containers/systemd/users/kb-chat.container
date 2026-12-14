@@ -56,9 +56,12 @@ Environment=WEB_SEARCH_ENGINE=searxng
 Environment=SEARXNG_QUERY_URL=http://searxng:8080/search?q=<query>
 
 # Optional TTS/STT via VoiceStudio (aistudio-audio) on dx-stack.network (non-blocking)
+# Default TTS model is kittentts (CPU ONNX, 0 MiB VRAM) so voice coexists with
+# llama-swap (even 35B MoE at 5.25 GiB VRAM) on a 6 GB GPU without HTTP 503.
 Environment=AUDIO_TTS_ENGINE=openai
 Environment=AUDIO_TTS_OPENAI_API_BASE_URL=http://audio:3900/v1
 Environment=AUDIO_TTS_OPENAI_API_KEY=local-audio
+Environment=AUDIO_TTS_MODEL=kittentts
 Environment=AUDIO_STT_ENGINE=openai
 Environment=AUDIO_STT_OPENAI_API_BASE_URL=http://audio:3900/v1
 Environment=AUDIO_STT_OPENAI_API_KEY=local-audio

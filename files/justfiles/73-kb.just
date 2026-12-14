@@ -15,6 +15,8 @@ kb ACTION="" *ARGS:
     [[ -x "$DX_SVC" ]] || DX_SVC="{{ justfile_directory() }}/../system/usr/libexec/dx-svc"
     ZIM_FETCH="/usr/bin/kb-zim-fetch"
     [[ -x "$ZIM_FETCH" ]] || ZIM_FETCH="{{ justfile_directory() }}/../system/usr/bin/kb-zim-fetch"
+    MAPS_FETCH="/usr/bin/kb-maps-fetch"
+    [[ -x "$MAPS_FETCH" ]] || MAPS_FETCH="{{ justfile_directory() }}/../system/usr/bin/kb-maps-fetch"
     ZIM_DIR="/var/srv/kb/zim"
     MAPS_DIR="/var/srv/kb/maps"
     OPT="{{ ACTION }}"
@@ -120,38 +122,11 @@ kb ACTION="" *ARGS:
             echo "❌ $MAPS_DIR não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
             exit 1
         fi
-        if [[ $# -eq 0 || "${1:-}" == "list" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-            echo "🗺️  MapLibre Martin serve arquivos .pmtiles e .mbtiles em $MAPS_DIR."
-            echo "   Fontes recomendadas de mapas offline (PMTiles):"
-            echo "   • Protomaps daily basemaps: https://maps.protomaps.com/builds/"
-            echo "   • Recorte regional (bbox) via pmtiles CLI: pmtiles extract <build-url> $MAPS_DIR/region.pmtiles --bbox=..."
-            echo "   • Uso direto: ujust kb maps-fetch <url-do-arquivo.pmtiles|.mbtiles>"
-            shopt -s nullglob
-            maps=("$MAPS_DIR"/*.pmtiles "$MAPS_DIR"/*.mbtiles)
-            if [[ ${#maps[@]} -gt 0 ]]; then
-                echo
-                echo "   Instalados em $MAPS_DIR:"
-                ls -lh "${maps[@]}"
-            fi
-        else
-            url="$1"
-            fname="$(basename "${url%%\?*}")"
-            if [[ "$fname" != *.pmtiles && "$fname" != *.mbtiles ]]; then
-                echo "❌ Esperado arquivo .pmtiles ou .mbtiles (recebido: $fname)" >&2
-                exit 2
-            fi
-            tmp="$MAPS_DIR/${fname}.part"
-            echo "⬇️  Baixando $fname para $MAPS_DIR..."
-            if command -v aria2c >/dev/null 2>&1; then
-                aria2c --continue=true --max-connection-per-server=4 --split=4 --dir "$MAPS_DIR" --out "${fname}.part" "$url"
-            else
-                curl -fSL -C - -o "$tmp" "$url"
-            fi
-            mv -f "$tmp" "$MAPS_DIR/$fname"
-            echo "✅ Mapa salvo em $MAPS_DIR/$fname"
+        "$MAPS_FETCH" "$@"
+        if [[ $# -gt 0 && "$1" != "list" && "$1" != "--presets" && "$1" != "-h" && "$1" != "--help" && " $* " != *" --dry-run "* ]]; then
             if systemctl --user is-active --quiet kb-maps.service 2>/dev/null; then
                 systemctl --user restart kb-maps.service
-                echo "🔄 kb-maps reiniciado para carregar $fname."
+                echo "🔄 kb-maps reiniciado para carregar os mapas atualizados."
             fi
         fi
         ;;

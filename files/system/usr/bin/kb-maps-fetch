@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Fetch or extract offline PMTiles/MBTiles archives into /var/srv/kb/maps.
+
+Uses HTTP Range requests via the official pinned go-pmtiles container image to
+extract regional bounding boxes directly from Protomaps daily planet builds
+without downloading the ~140 GB planet archive.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+MAPS_DIR = Path(os.environ.get("KB_MAPS_DIR", "/var/srv/kb/maps"))
+BUILDS_META_URL = "https://build-metadata.protomaps.dev/builds.json"
+BUILDS_CDN_BASE = "https://build.protomaps.com"
+PMTILES_IMG = (
+    "ghcr.io/protomaps/go-pmtiles:v1.31.2"
+    "@sha256:06574f01f55a78f78f887bc7ebf729a5c093c0d6e17d9876300cfcb0758b59d3"
+)
+
+# Generic presets: slug -> (description, bbox min_lon,min_lat,max_lon,max_lat, default_maxzoom)
+PRESETS: dict[str, tuple[str, str, int]] = {
+    "monaco": ("Monaco (~1-2 MiB, fast smoke-test extract)", "7.409,43.724,7.441,43.752", 14),
+    "lisbon": ("Lisbon metro (Portugal, z0-14)", "-9.25,38.68,-9.05,38.80", 14),
+    "sao-paulo": ("Sao Paulo metro (Brazil, z0-13)", "-46.85,-23.75,-46.35,-23.38", 13),
+    "rio": ("Rio de Janeiro metro (Brazil, z0-13)", "-43.55,-23.08,-43.05,-22.75", 13),
+    "tokyo": ("Central Tokyo (Japan, z0-13)", "139.55,35.55,139.92,35.82", 13),
+}
+
+
+def human_size(num: int) -> str:
+    size = float(num)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if size < 1024.0:
+            return f"{size:.1f} {unit}"
+        size /= 1024.0
+    return f"{size:.1f} PiB"
+
+
+def latest_protomaps_url() -> tuple[str, str]:
+    req = urllib.request.Request(BUILDS_META_URL, headers={"User-Agent": "kb-maps-fetch/1.0"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        builds = json.loads(resp.read().decode("utf-8"))
+    if not builds:
+        raise RuntimeError("Protomaps builds.json returned no builds")
+    latest = builds[-1]
+    key = latest["key"]
+    return f"{BUILDS_CDN_BASE}/{key}", key
+
+
+def validate_bbox(bbox: str) -> str:
+    parts = [p.strip() for p in bbox.split(",")]
+    if len(parts) != 4:
+        raise ValueError("bbox must be min_lon,min_lat,max_lon,max_lat")
+    vals = [float(p) for p in parts]
+    min_lon, min_lat, max_lon, max_lat = vals
+    if not (-180 <= min_lon < max_lon <= 180 and -90 <= min_lat < max_lat <= 90):
+        raise ValueError("bbox coordinates out of range or min >= max")
+    return ",".join(parts)
+
+
+def sanitize_slug(name: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9._-]+", "-", name).strip("-")
+    if not slug:
+        raise ValueError("invalid map name")
+    return slug.removesuffix(".pmtiles")
+
+
+def cmd_list() -> int:
+    print("🗺️  Presets de recorte regional PMTiles (Protomaps daily via HTTP Range):")
+    for slug, (desc, bbox, mz) in PRESETS.items():
+        print(f"  {slug:<14} {desc}  [bbox={bbox}, maxzoom={mz}]")
+    print("\nUso personalizado:")
+    print("  ujust kb maps-fetch --bbox min_lon,min_lat,max_lon,max_lat --name minha-regiao [--maxzoom 14]")
+    print("  ujust kb maps-fetch https://exemplo/mapa.pmtiles")
+    if MAPS_DIR.is_dir():
+        files = sorted(list(MAPS_DIR.glob("*.pmtiles")) + list(MAPS_DIR.glob("*.mbtiles")))
+        if files:
+            print(f"\nInstalados em {MAPS_DIR}:")
+            for f in files:
+                print(f"  {f.name:<32} {human_size(f.stat().st_size)}")
+    return 0
+
+
+def download_url(url: str, dry_run: bool) -> int:
+    fname = Path(urllib.parse.urlparse(url).path).name
+    if not fname.endswith((".pmtiles", ".mbtiles")):
+        print(f"❌ Esperado arquivo .pmtiles ou .mbtiles (recebido: {fname})", file=sys.stderr)
+        return 2
+    dest = MAPS_DIR / fname
+    if dry_run:
+        print(f"would download {url} -> {dest}")
+        return 0
+    MAPS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    if shutil.which("aria2c"):
+        cmd = ["aria2c", "--continue=true", "--max-connection-per-server=4", "--split=4", "--dir", str(MAPS_DIR), "--out", tmp.name, url]
+    else:
+        cmd = ["curl", "-fSL", "-C", "-", "-o", str(tmp), url]
+    print(f"⬇️  Baixando {fname}...")
+    subprocess.run(cmd, check=True)
+    tmp.replace(dest)
+    print(f"✅ Salvo em {dest} ({human_size(dest.stat().st_size)})")
+    return 0
+
+
+def extract_bbox(bbox: str, name: str, maxzoom: int, source: str, dry_run: bool) -> int:
+    bbox_clean = validate_bbox(bbox)
+    slug = sanitize_slug(name)
+    if source:
+        src_url = source
+        src_label = source
+    else:
+        src_url, src_label = latest_protomaps_url()
+    dest = MAPS_DIR / f"{slug}.pmtiles"
+    if dry_run:
+        print(f"would extract bbox={bbox_clean} maxzoom={maxzoom} from {src_url} -> {dest}")
+        return 0
+    MAPS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp_name = f".{slug}.pmtiles.part"
+    tmp_host = MAPS_DIR / tmp_name
+    tmp_host.unlink(missing_ok=True)
+    print(f"🗺️  Extraindo {slug}.pmtiles (bbox={bbox_clean}, maxzoom={maxzoom}) de {src_label}...")
+    cmd = [
+        "podman", "run", "--rm", "--user", "0:0",
+        "-v", f"{MAPS_DIR}:/maps:rw",
+        PMTILES_IMG,
+        "extract", src_url, f"/maps/{tmp_name}",
+        f"--bbox={bbox_clean}",
+        f"--maxzoom={maxzoom}",
+    ]
+    subprocess.run(cmd, check=True)
+    tmp_host.replace(dest)
+    print(f"✅ Recorte salvo em {dest} ({human_size(dest.stat().st_size)})")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="kb-maps-fetch",
+        description="Extrai recortes regionais PMTiles (Protomaps) ou baixa mapas offline para /var/srv/kb/maps.",
+    )
+    parser.add_argument("target", nargs="?", help="Preset (ex: monaco, sao-paulo, lisbon), 'list', ou URL .pmtiles/.mbtiles")
+    parser.add_argument("--bbox", help="Bounding box: min_lon,min_lat,max_lon,max_lat")
+    parser.add_argument("--name", help="Nome do arquivo de saída (sem .pmtiles) ao usar --bbox")
+    parser.add_argument("--maxzoom", type=int, default=0, help="Zoom máximo do recorte (padrão: preset ou 14)")
+    parser.add_argument("--source", default="", help="URL .pmtiles fonte (padrão: build diário mais recente do Protomaps)")
+    parser.add_argument("--presets", action="store_true", help="Listar presets e mapas instalados")
+    parser.add_argument("--dry-run", action="store_true", help="Mostrar ação sem baixar/extrair")
+    args = parser.parse_args(argv)
+
+    if args.presets or (not args.target and not args.bbox) or args.target == "list":
+        return cmd_list()
+
+    if args.bbox:
+        name = args.name or args.target or "region"
+        mz = args.maxzoom if args.maxzoom > 0 else 14
+        return extract_bbox(args.bbox, name, mz, args.source, args.dry_run)
+
+    assert args.target is not None
+    if args.target.startswith(("http://", "https://")):
+        return download_url(args.target, args.dry_run)
+
+    if args.target in PRESETS:
+        _, bbox, default_mz = PRESETS[args.target]
+        mz = args.maxzoom if args.maxzoom > 0 else default_mz
+        return extract_bbox(bbox, args.target, mz, args.source, args.dry_run)
+
+    print(f"❌ Preset ou URL desconhecido: '{args.target}'. Use --presets para listar opções.", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

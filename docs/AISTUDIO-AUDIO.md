@@ -130,3 +130,18 @@ measured: `/model/loaded` reports `device: cpu`, `vram_mb: 0`, and the container
 ~150 MiB of the card (533 MiB total including the desktop) where a warm engine held ~2.4 GiB. So
 "idle" and "stopped" are different states: `ujust audio down` is what returns the whole card, and
 the next request reclaims the VRAM on its own.
+
+### Measured 6 GB VRAM coexistence with `llama-swap` (`kb-chat` voice)
+
+Measured on a 6144 MiB GPU (115 W TGP, balanced profile, baseline idle 196 MiB):
+
+| Scenario | LLM (`llama-swap`) | VoiceStudio TTS model | Peak VRAM | Result |
+| :--- | :--- | :--- | :---: | :--- |
+| Solo LLM | `qwen3.5-4b` | stopped | 4570 MiB | 109 tok/s |
+| Solo TTS | unloaded (310 MiB) | `tts-1` (`omnivoice` CUDA) | 2348 MiB | HTTP 200 (5.99 s, 1946 MiB model) |
+| Stacked CUDA TTS | `qwen3.5-4b` (4570 MiB) | `tts-1` (`omnivoice` CUDA) | 4683 MiB | **HTTP 503** fail-closed in 62 ms (`Low GPU memory: 1.1 GB free`; LLM unaffected) |
+| **Stacked CPU ONNX TTS** | **`qwen3.6-35b` (5254 MiB)** | **`kittentts` (0 MiB VRAM)** | **5367 MiB** | **HTTP 200** (5.09 s, 98 KB WAV) + LLM stays at **36 tok/s** with zero OOM |
+
+`kb-chat.container` therefore defaults `AUDIO_TTS_MODEL=kittentts` so Open WebUI voice works
+concurrently even with a 35B MoE model loaded; when `OMNIVOICE_API_KEY` is set on `aistudio-audio`,
+supply the matching key to `kb-chat` via a user drop-in (`~/.config/containers/systemd/kb-chat.container.d/`).
