@@ -108,25 +108,42 @@ def query_opds(params: dict[str, str]) -> list[dict[str, object]]:
     return results
 
 
+def verify_zim_magic(path: Path) -> None:
+    """Ensure the downloaded file starts with the OpenZIM magic header (ZIM\\x04)."""
+    with path.open("rb") as fh:
+        magic = fh.read(4)
+    if magic != b"ZIM\x04":
+        path.unlink(missing_ok=True)
+        raise RuntimeError(f"Arquivo baixado não é um ZIM válido (magic={magic!r}): {path.name}")
+
+
 def download_file(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(dest.suffix + ".part")
     if shutil.which("aria2c"):
+        # --follow-metalink=mem parses Kiwix Metalink4 in RAM (with built-in checksum
+        # verification) and writes the real ZIM directly instead of leaving a .meta4 XML.
         cmd = [
             "aria2c",
             "--continue=true",
+            "--allow-overwrite=true",
+            "--auto-file-renaming=false",
+            "--follow-metalink=mem",
             "--max-connection-per-server=4",
             "--split=4",
             "--min-split-size=4M",
             "--dir", str(dest.parent),
-            "--out", tmp.name,
+            "--out", dest.name,
             url,
         ]
+        print(f"⬇️  Baixando {dest.name}...")
+        subprocess.run(cmd, check=True)
     else:
+        tmp = dest.with_suffix(dest.suffix + ".part")
         cmd = ["curl", "-fSL", "-C", "-", "-o", str(tmp), url]
-    print(f"⬇️  Baixando {dest.name}...")
-    subprocess.run(cmd, check=True)
-    tmp.replace(dest)
+        print(f"⬇️  Baixando {dest.name}...")
+        subprocess.run(cmd, check=True)
+        tmp.replace(dest)
+    verify_zim_magic(dest)
     print(f"✅ Salvo em {dest} ({human_size(dest.stat().st_size)})")
 
 
