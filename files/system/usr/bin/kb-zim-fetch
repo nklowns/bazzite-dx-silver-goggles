@@ -20,7 +20,7 @@ ZIM_DIR = Path(os.environ.get("KB_ZIM_DIR", "/var/srv/kb/zim"))
 OPDS_BASE = "https://library.kiwix.org/catalog/v2/entries"
 ATOM_NS = "{http://www.w3.org/2005/Atom}"
 
-# Curated presets: (description, direct_url | None, opds_params)
+# Curated presets: (description, direct_url | None, opds_params, optional filename substring match)
 PRESETS: dict[str, dict[str, object]] = {
     "starter": {
         "desc": "Wikipedia EN Climate Change mini (~13.6 MB, fast smoke-test archive)",
@@ -28,32 +28,32 @@ PRESETS: dict[str, dict[str, object]] = {
         "filename": "wikipedia_en_climate_change_mini_2024-06.zim",
     },
     "wiki-pt-mini": {
-        "desc": "Wikipedia PT (mini, intros only, lightweight)",
-        "opds": {"name": "wikipedia_pt_all_mini", "count": "3"},
+        "desc": "Wikipedia PT (mini, intros only, ~1.6 GiB)",
+        "opds": {"lang": "por", "category": "wikipedia", "count": "10"},
+        "match": "wikipedia_pt_all_mini",
     },
     "wiki-pt-nopic": {
-        "desc": "Wikipedia PT (full text, no images)",
-        "opds": {"name": "wikipedia_pt_all_nopic", "count": "3"},
+        "desc": "Wikipedia PT (full text, no images, ~6.7 GiB)",
+        "opds": {"lang": "por", "category": "wikipedia", "count": "10"},
+        "match": "wikipedia_pt_all_nopic",
     },
     "wiki-en-mini": {
         "desc": "Wikipedia EN (mini, intros only)",
-        "opds": {"name": "wikipedia_en_all_mini", "count": "3"},
+        "opds": {"lang": "eng", "category": "wikipedia", "count": "15"},
+        "match": "wikipedia_en_all_mini",
     },
     "archwiki": {
-        "desc": "Arch Linux Wiki (offline technical reference)",
-        "opds": {"name": "archlinux_en_all_nopic", "count": "3"},
+        "desc": "Arch Linux Wiki (offline technical reference, ~36 MiB)",
+        "opds": {"q": "archlinux", "count": "5"},
+        "match": "archlinux_en_all",
     },
     "mdn": {
-        "desc": "MDN Web Docs (offline HTML/CSS/JS/Web APIs)",
+        "desc": "MDN Web Docs (offline HTML/CSS/JS/Web APIs, ~560 MiB)",
         "opds": {"name": "developer.mozilla.org_en_all", "count": "3"},
     },
     "python": {
-        "desc": "Python official documentation",
+        "desc": "Python official documentation (~3.6 GiB)",
         "opds": {"name": "docs.python.org_en_all", "count": "3"},
-    },
-    "wikimed-pt": {
-        "desc": "Wikipedia Medical Encyclopedia (PT)",
-        "opds": {"name": "wikipedia_pt_medicine_maxi", "count": "3"},
     },
 }
 
@@ -177,6 +177,11 @@ def cmd_fetch(target: str, lang: str, dry_run: bool) -> int:
             download_file(url, dest)
             return 0
         entries = query_opds(dict(preset["opds"]))  # type: ignore[arg-type]
+        match_sub = str(preset.get("match", ""))
+        if match_sub:
+            filtered = [e for e in entries if match_sub in str(e.get("filename", ""))]
+            if filtered:
+                entries = filtered
     else:
         params = {"q": target, "count": "5"}
         if lang:
