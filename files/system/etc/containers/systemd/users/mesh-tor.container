@@ -35,12 +35,25 @@ PublishPort=127.0.0.1:9080:9080
 # So readiness means "a request survives the proxy", and Notify=healthy makes
 # `After=mesh-tor.service` in mesh-searxng.container wait for that instead of
 # for the process spawn.
+#
+# The circuit probe is the *startup* healthcheck (podman 5+: the K8s startupProbe
+# equivalent, `man podman-container.unit.5`): it runs every 5 s until one request
+# succeeds, then hands over to the cheap steady-state probe. Probing
+# check.torproject.org forever would be a permanent external heartbeat plus a
+# 30 s readiness penalty; probing only during bootstrap keeps both.
 Notify=healthy
-HealthCmd=curl -sf -m 8 -o /dev/null --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip
+HealthStartupCmd=curl -sf -m 8 -o /dev/null --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip
+HealthStartupInterval=5s
+HealthStartupRetries=24
+HealthStartupSuccess=1
+HealthStartupTimeout=10s
+HealthCmd=nc -z 127.0.0.1 9050 || exit 1
 HealthInterval=30s
-HealthTimeout=10s
-HealthStartPeriod=60s
+HealthTimeout=5s
 HealthRetries=3
+# A tor that lost its circuit stays "running" but cannot proxy anything again;
+# killing it hands the restart to systemd instead of leaving a dead proxy behind.
+HealthOnFailure=kill
 
 [Service]
 Restart=on-failure

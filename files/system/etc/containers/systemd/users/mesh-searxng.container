@@ -39,8 +39,18 @@ Environment=SSL_CERT_FILE=/etc/searxng/ca-bundle.crt
 HealthCmd=wget -q --spider http://localhost:8080/healthz || exit 1
 HealthInterval=30s
 HealthTimeout=10s
+# The HTTP probe answers about 3 s after the worker is up, but a 30 s regular
+# interval would make that the readiness latency; the startup healthcheck polls
+# every 3 s instead, so `Notify=healthy` (and therefore anything that waits on
+# this unit) sees the service as soon as it can actually answer.
+HealthStartupCmd=wget -q --spider http://localhost:8080/healthz || exit 1
+HealthStartupInterval=3s
+HealthStartupRetries=20
+HealthStartupSuccess=1
+HealthStartupTimeout=5s
 HealthStartPeriod=45s
 HealthRetries=3
+HealthOnFailure=kill
 Notify=healthy
 
 [Service]

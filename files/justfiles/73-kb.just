@@ -181,10 +181,19 @@ kb ACTION="" *ARGS:
         if [[ -f "$MAPS_DIR/pernambuco-agreste-rmr.pmtiles" ]]; then
             check_step "kb-maps tile pernambuco-agreste-rmr/13/3267/4286 (Belo Jardim)" \
                 curl -sf -m 8 -o /dev/null http://127.0.0.1:61382/pernambuco-agreste-rmr/13/3267/4286
+            # Without glyphs every label on the map renders as nothing; Martin
+            # 301-redirects the versioned path to the canonical stack name, so
+            # follow it (-L) or the check passes on a redirect, not on bytes.
+            check_step "kb-maps glyphs (Noto Sans Regular 0-255)" \
+                curl -sfL -m 8 -o /dev/null "http://127.0.0.1:61382/font/Noto%20Sans%20Regular/0-255"
         fi
         check_step "kb-openzim-mcp (:61388) /healthz" curl -sf -m 5 http://127.0.0.1:61388/healthz
         if systemctl --user is-active --quiet mesh-recoll.service 2>/dev/null; then
-            check_step "mesh-recoll (:61389) /json host-side" curl -sf -m 8 -o /dev/null http://127.0.0.1:61389/
+            # `/json` without a query, not `?query=harness`: a real query cost 17 s
+            # while recoll was indexing (measured 2026-12-14, right after a boot),
+            # so gating on it makes verification race the indexer. That the
+            # endpoint answers JSON is the contract worth asserting here.
+            check_step "mesh-recoll (:61389) /json host-side" curl -sf -m 8 -o /dev/null http://127.0.0.1:61389/json
         fi
         # tor binds :9050 long before it has a circuit, so a live unit proves
         # nothing: the container's health check is the SOCKS request that
@@ -202,8 +211,11 @@ kb ACTION="" *ARGS:
                 podman exec kb_chat python3 -c "import urllib.request; urllib.request.urlopen('http://kiwix:8080/', timeout=5)"
             # recoll_local_search is useless if the container cannot reach the index;
             # the alias 'recoll' lives on dx-stack.network, not on the host port.
+            # Query-less /json: a real query costs seconds when the index is busy
+            # (measured 17 s for 'harness' after a reboot), which would turn a
+            # readiness check into a timeout lottery.
             check_step "kb_chat -> recoll:8080/json (dx_stack, recoll_local_search)" \
-                podman exec kb_chat python3 -c "import json,urllib.request; assert json.load(urllib.request.urlopen('http://recoll:8080/json?query=harness', timeout=10))"
+                podman exec kb_chat python3 -c "import json,urllib.request; assert json.load(urllib.request.urlopen('http://recoll:8080/json', timeout=10))"
             if systemctl --user is-active --quiet llama-swap.service 2>/dev/null; then
                 check_step "kb_chat -> llama:8080/v1/models (dx_stack)" \
                     podman exec kb_chat python3 -c "import urllib.request; urllib.request.urlopen('http://llama:8080/v1/models', timeout=5)"

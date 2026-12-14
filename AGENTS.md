@@ -80,6 +80,10 @@ This is a developer workstation — arbitrary projects spin up arbitrary dev ser
 | Apache Guacamole | `61392` | `https://<tailscale-fqdn>:61392` (`ujust guacamole-up`) — HTML5 client for RDP/VNC backends. *Note: KDE Plasma 6 Wayland RDP (KRDP) / VNC (KRFB) require active screen session portals; Sunshine (`61395`) is preferred for remote host streaming.* |
 | Sunshine Web UI | `61395` | `https://<tailscale-fqdn>:61395` (`ujust sunshine-up` / `ujust remote-sunshine-setup`) — proxies `https+insecure://127.0.0.1:47990` with real TLS via `tailscale serve`. Sunshine Web UI restricted to loopback (`origin_web_ui_allowed = pc`) |
 
+The KB stack (`61380`–`61382`, `61388`, `61389`) has an inventory, the tor↔SearXNG readiness contract (startup healthchecks, `Notify=healthy`), the `verify-e2e` matrix and the measured boot costs in [`docs/KB-OFFLINE.md`](./docs/KB-OFFLINE.md).
+
+KB stack inventory, the tor→searxng readiness contract (startup healthchecks, `Notify=healthy`, measured cold start) and the healthcheck traps worth not repeating: [`docs/KB-OFFLINE.md`](./docs/KB-OFFLINE.md).
+
 **Publish on `127.0.0.1`, not `0.0.0.0`, and do not rely on firewalld to make up the difference.** `tailscale0` lives in firewalld's `trusted` zone, which accepts everything, so anything bound to all interfaces is reachable by every device on the tailnet with no `tailscale serve` and no firewall rule. The convention is therefore: services bind loopback, and `ujust svc remote on <service>` publishes them through `tailscale serve`, which also gets them real TLS instead of plain HTTP. code-server (`bind-addr: 127.0.0.1:61337`) and Cockpit (`ListenStream=127.0.0.1:61390`) already work this way. Across a tailnet, actual access control is Tailscale ACLs — firewalld only ever governed the LAN.
 
 Adding a new always-on DX service: pick the next free port in `61300-61399`, wire it the same way (compose/env + firewalld service XML + `ujust` echoes/URLs), and add a row here.
