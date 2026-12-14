@@ -206,7 +206,7 @@ reinstalar, nascer com uma partição só.
 
 O critério antigo era "GGUF não referenciado no `config.yaml`". Isso é errado: doadores do
 enxerto MTP, cópias de rollback e shards multipart são legitimamente não referenciados. No
-disco de 2026-12-13, esse critério apontava **~83 GiB**; o correto aponta **28,8 GiB**.
+disco de 2026-12-13, esse critério apontava **~83 GiB**; o correto aponta **29 GiB**.
 
 Regra nova (`dx-svc prune`):
 
@@ -217,15 +217,20 @@ Regra nova (`dx-svc prune`):
 - shards `...-00001-of-00002.gguf` seguem o veredito do irmão (normalização do sufixo);
 - `--gguf` só age junto com `--apply`; no TTY, o `ugum` lista apenas os retired.
 
-Estado medido:
+Estado medido (dry-run de 2026-12-14, com o `dx-svc` novo já bootado):
 
 ```
-Retired no catálogo — removíveis: 2 (28,8 GiB)
-  LFM2.5-24B-A2B-Uncensored-AD-Q4_K_M.gguf
-  Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
-Preservados (candidate/promoted): 11 (54,1 GiB)
-Fora do catálogo (preservados): 0
+Retired no catálogo — removíveis: 2 (29 GiB)
+  15GiB  AtomicChat/LFM2.5-24B-A2B-Uncensored-GGUF/LFM2.5-24B-A2B-Uncensored-AD-Q4_K_M.gguf
+  15GiB  ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+Preservados (candidate/promoted no catálogo): 11 (55 GiB)
+Fora do catálogo (preservados): 2 (1,2 GiB) — registre no catálogo antes de remover:
+  testing/rerankers/bge-reranker-v2-m3-Q8_0.gguf
+  testing/rerankers/qwen3-reranker-0.6b-q8_0.gguf
 ```
+
+Os dois rerankers fora do catálogo são deliberados: são pesos de teste do cross-encoder
+(não têm persona), então o prune os preserva até que alguém decida registrá-los.
 
 Operação:
 
@@ -236,8 +241,8 @@ ujust svc prune --apply --gguf  # não interativo: remove todos os retired
 ```
 
 Testes herméticos em `scripts/test-dx-svc.sh` cobrem classificação, recusa sem catálogo e
-`--apply --gguf` removendo só retired. **Até o host rebasear**, o `dx-svc` em
-`/usr/libexec` é o antigo: não rode `--apply --gguf` nele.
+`--apply --gguf` removendo só retired. O host rebaseou para a imagem com o `dx-svc` novo em
+2026-12-14; o dry-run acima é a execução real dele, não a do script de teste.
 
 ## 7. Runbook rápido
 
