@@ -35,6 +35,27 @@ PublishPort=127.0.0.1:40000:1080
 
 Volume=/var/srv/warp:/var/lib/cloudflare-warp:Z
 
+# Readiness means "traffic leaves through WARP", not "gost is listening": the
+# SOCKS port answers before the MASQUE/WireGuard tunnel is up, so a consumer
+# that waits on the port (or on the unit leaving "activating") starts querying
+# into a black hole. Measured 2026-12-14: first successful proxied request 2.5 s
+# after start, while `systemctl start` returned immediately.
+Notify=healthy
+HealthStartupCmd=curl -sf -m 5 -o /dev/null --socks5-hostname 127.0.0.1:1080 https://www.cloudflare.com/cdn-cgi/trace
+HealthStartupInterval=2s
+HealthStartupTimeout=6s
+HealthStartupRetries=15
+HealthStartupSuccess=1
+# Steady state stays cheap: one small request per minute through the proxy catches
+# a tunnel that dropped while the process kept running.
+HealthCmd=curl -sf -m 6 -o /dev/null --socks5-hostname 127.0.0.1:1080 https://www.cloudflare.com/cdn-cgi/trace || exit 1
+HealthInterval=60s
+HealthTimeout=8s
+HealthRetries=3
+# Restart=no below is deliberate (idle sleep): killing an unhealthy container just
+# returns the unit to inactive, and mesh-search wakes it on the next failover.
+HealthOnFailure=kill
+
 [Service]
 # On-demand auto-sleep after 30 minutes to keep idle RAM at zero.
 # Restart=no ensures RuntimeMaxSec stops cleanly without restarting in a loop;

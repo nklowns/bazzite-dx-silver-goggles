@@ -135,11 +135,10 @@ mesh ACTION="" *ARGS:
         fi
         if ! systemctl --user is-active --quiet mesh-warp.service; then
             echo "⏳ Subindo mesh-warp.service sob demanda para o A/B..."
+            # `start` blocks until the unit is READY (Notify=healthy + startup
+            # healthcheck through the proxy), so no port polling is needed and
+            # none is wanted: :40000 answers ~2 s before WARP carries traffic.
             systemctl --user start mesh-warp.service
-            for _ in $(seq 1 12); do
-                ss -tlnH "src 127.0.0.1 sport = :40000" 2>/dev/null | grep -q . && break
-                sleep 0.5
-            done
         fi
         echo "=== ⚖️  A/B CANARY: DIRETO vs WARP (e Trawl shadow) ==="
         printf "%-18s | %-22s | %-22s\n" "ALVO" "DIRETO" "WARP / SHADOW"
@@ -180,11 +179,9 @@ mesh ACTION="" *ARGS:
         ;;
     warp-rotate)
         if ! systemctl --user is-active --quiet mesh-warp.service; then
+            # Blocks until ready (startup healthcheck through the proxy); polling
+            # :40000 would return while the tunnel is still being established.
             systemctl --user start mesh-warp.service
-            for _ in $(seq 1 12); do
-                ss -tlnH "src 127.0.0.1 sport = :40000" 2>/dev/null | grep -q . && break
-                sleep 0.5
-            done
         fi
         before="$(curl -s -m 8 --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep -E '^(ip|warp|colo)=' | tr '\n' ' ' || true)"
         podman exec mesh_warp warp-cli --accept-tos disconnect >/dev/null 2>&1 || true
