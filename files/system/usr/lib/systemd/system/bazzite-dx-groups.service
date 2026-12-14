@@ -1,7 +1,7 @@
 [Unit]
 Description=Add wheel members to developer essential groups
 After=local-fs.target
-# ConfigureNomadStorage() applies attributes to directories that tmpfiles.d creates, so it
+# ConfigureSrvStorage() applies attributes to directories that tmpfiles.d creates, so it
 # must not run first. Ordering already holds by accident — this unit is WantedBy
 # multi-user.target and tmpfiles-setup belongs to sysinit.target — but an accident is not a
 # contract, and the failure it would cause is silent: chattr +C only takes effect on an empty

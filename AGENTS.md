@@ -65,8 +65,7 @@ This is a developer workstation — arbitrary projects spin up arbitrary dev ser
 | Service | Local port | Tailnet |
 | :--- | :--- | :--- |
 | code-server | `61337` | `https://<tailscale-fqdn>:61337` (`ujust code-up`) |
-| NOMAD Command Center | `61380` | `https://<tailscale-fqdn>:61380` (`ujust nomad remote on` / `ujust nomad up`) |
-| nomad-llama (llama-swap + llama.cpp CUDA) | `61383` | never — no authentication. The Command Center and Vane reach it over the container network (`http://llama:8080`), not this port (`ujust llama up`) |
+| llama-swap (llama.cpp CUDA) | `61383` | never — no authentication. Vane, Audio Studio and user-space services reach it over the container network (`http://llama:8080`), not this port (`ujust llama up`) |
 | AI Studio Visual (ComfyUI) | `61384` | `https://<tailscale-fqdn>:61384` (`ujust visual up` / `ujust visual remote on`) — ComfyUI, CyberRealistic V9, SD 1.5, LTX-Video & LivePortrait Neural Facial Animation |
 | Vane (Perplexica AI Search) | `61385` | `https://<tailscale-fqdn>:61385` (`ujust mesh up vane` / `ujust mesh remote on vane`) — AI-powered answering engine with local LLM & SearXNG integration |
 | VoiceStudio DAW & API | `61386` | `https://<tailscale-fqdn>:61386` (`ujust audio up` / `ujust audio remote on`) — VoiceStudio (TTS, ASR, Demucs stems, dubbing, audiobooks, OpenAI `/v1/audio/*` endpoints, RTX 3060 CUDA + 64GB DDR5 offload). Tailnet-only exposure. App auth is a deployment choice: the Quadlet ships without `OMNIVOICE_API_KEY` (requests trusted, the ACL is the boundary), and a drop-in that sets it — plus `OMNIVOICE_ALLOWED_ORIGINS` for the browser session exchange behind `tailscale serve` — gates the API while leaving `/health` and the UI shell open. Measured matrix: `docs/AISTUDIO-AUDIO.md` |
@@ -77,7 +76,7 @@ This is a developer workstation — arbitrary projects spin up arbitrary dev ser
 | Apache Guacamole | `61392` | `https://<tailscale-fqdn>:61392` (`ujust guacamole-up`) — HTML5 client for RDP/VNC backends. *Note: KDE Plasma 6 Wayland RDP (KRDP) / VNC (KRFB) require active screen session portals; Sunshine (`61395`) is preferred for remote host streaming.* |
 | Sunshine Web UI | `61395` | `https://<tailscale-fqdn>:61395` (`ujust sunshine-up` / `ujust remote-sunshine-setup`) — proxies `https+insecure://127.0.0.1:47990` with real TLS via `tailscale serve`. Sunshine Web UI restricted to loopback (`origin_web_ui_allowed = pc`) |
 
-**Publish on `127.0.0.1`, not `0.0.0.0`, and do not rely on firewalld to make up the difference.** `tailscale0` lives in firewalld's `trusted` zone, which accepts everything, so anything bound to all interfaces is reachable by every device on the tailnet with no `tailscale serve` and no firewall rule. This was measured, not assumed — with the NOMAD stack briefly published on `0.0.0.0`, a container log viewer and a model endpoint answered unauthenticated on the tailnet. The convention is therefore: services bind loopback, and `ujust remote-*-setup` publishes them through `tailscale serve`, which also gets them real TLS instead of plain HTTP. code-server (`bind-addr: 127.0.0.1:61337`) and Cockpit (`ListenStream=127.0.0.1:61390`) already work this way. Across a tailnet, actual access control is Tailscale ACLs — firewalld only ever governed the LAN. This includes the Supply Depot apps the Command Center spawns: their seeder config has no `HostIp`, so `nomad-admin`'s ExecStartPost (`/usr/libexec/project-nomad-loopback-apps`) forces `127.0.0.1` after every start, and `ujust nomad-loopback-apps` recreates containers created before that.
+**Publish on `127.0.0.1`, not `0.0.0.0`, and do not rely on firewalld to make up the difference.** `tailscale0` lives in firewalld's `trusted` zone, which accepts everything, so anything bound to all interfaces is reachable by every device on the tailnet with no `tailscale serve` and no firewall rule. The convention is therefore: services bind loopback, and `ujust svc remote on <service>` publishes them through `tailscale serve`, which also gets them real TLS instead of plain HTTP. code-server (`bind-addr: 127.0.0.1:61337`) and Cockpit (`ListenStream=127.0.0.1:61390`) already work this way. Across a tailnet, actual access control is Tailscale ACLs — firewalld only ever governed the LAN.
 
 Adding a new always-on DX service: pick the next free port in `61300-61399`, wire it the same way (compose/env + firewalld service XML + `ujust` echoes/URLs), and add a row here.
 
@@ -95,13 +94,13 @@ Bazzite serves two conflicting jobs on the same hardware — play and develop �
 
 PCP's archival trio (`pmlogger`, `pmie`, `pmproxy`) is explicitly **disabled** by the build. On the G15 it held ~40 MB resident and wrote 2.9 GB under `/var/log/pcp`, logging the local host plus LAN and tailnet peers discovered by `pcp-zeroconf`. Live metrics need `pmcd` only — Cockpit's PCP channel connects to it directly. Start `pmlogger` by hand for an archive session if you ever want one.
 
-Everything else — **NOMAD (Command Center, mysql, redis, nomad-llama, and any Supply Depot app), code-server, VS Code Remote Tunnels, casting receivers (uxplay/FCast/scrcpy)** — is opt-in: those units ship inert and only a `ujust ...-up`/`...-setup` call starts them. **Do not add them to `build_files/20-services.sh`** — that would turn an on-demand feature into permanent background load (mysql/redis daemons, a container socket held open, VRAM pressure from nomad-llama) fighting the same RTX 3060 a game session needs. If a future service seems to want boot-enablement, that's a signal to re-check this policy with the user first, not a default to reach for.
+Everything else — **llama-swap, Agent Mesh, AI Studio, code-server, VS Code Remote Tunnels, casting receivers (uxplay/FCast/scrcpy)** — is opt-in: those units ship inert and only a `ujust ... up`/`...-setup` call starts them. **Do not add them to `build_files/20-services.sh`** — that would turn an on-demand feature into permanent background load (VRAM pressure from `llama-swap`/AI Studio) fighting the same RTX 3060 a game session needs. If a future service seems to want boot-enablement, that's a signal to re-check this policy with the user first, not a default to reach for.
 
 ### Lingering & User Service Policy
 
 User lingering is enabled on this host (`Linger=yes`). Consequently, an enabled user unit (`systemctl --user enable`) runs at **system boot** rather than graphical login, persisting across logouts.
 
-- **Rule:** `ujust ...-up` recipes must use `systemctl --user start`, never `enable`. User services (code-server, ide-tunnels, uxplay, nomad) remain strictly on-demand.
+- **Rule:** `ujust ... up` recipes must use `systemctl --user start`, never `enable`. User services (code-server, ide-tunnels, uxplay, llama-swap, mesh, aistudio) remain strictly on-demand.
 - **Audit:** Use `ujust audit boot` to detect unwanted boot-enabled units and configuration drift.
 - **Exception:** `lock-on-session-start.service` is explicitly enabled by `ujust autologin-setup` to ensure the session locks immediately upon remote headless boot.
 
@@ -136,7 +135,7 @@ no schema: adding a package is one line, adding a file is one file.
 1. **CORE** — Fedora/uBlue base (`bazzite-nvidia-open` upstream, kernel 7.3.x / driver 620).
 2. **HARDWARE** — Dell G15 kargs, thermals, GPU unlock, guard rails.
 3. **DX** — engines (containers, virt, remote, observability) and Cockpit.
-4. **CAPABILITIES** — NOMAD, Agent Mesh, AI Studio, casting: Quadlets and ujust,
+4. **CAPABILITIES** — llama-swap, Agent Mesh, AI Studio, casting: Quadlets and ujust,
    nothing enabled at boot.
 5. **IDENTITY** — branding and os-release.
 
@@ -152,8 +151,8 @@ no schema: adding a package is one line, adding a file is one file.
 | `files/system/usr/lib/environment.d/` | System-wide environment variables (CHROME_EXTRA_FLAGS, etc.) |
 | `files/system/etc/modules-load.d/` | Kernel module **opt-outs**: an empty `/etc/modules-load.d/<x>.conf` masks the same-named file under `/usr/lib/modules-load.d/`. `kvmfr.conf` is 0 bytes on purpose (dx-verify registers it as "Mask: KVMFR Autoload"), so do not "fix" it. Modules this layer actually wants loaded are declared under `/usr/lib/modules-load.d/` — e.g. `br_netfilter` in `ip_tables.conf`. |
 | `files/system/usr/lib/systemd/user/` | **User units, image-resident and read-only.** `ujust` only activates them — never copies them into `$HOME`, which would shadow the image copy and freeze the host on it. Note `start` vs `enable`: see the lingering subsection under Boot Impact Policy |
-| `files/system/etc/containers/systemd/users/` | **Rootless Quadlet units** (`.container`/`.network`) for the NOMAD stack, turned into `.service` by a systemd generator. Under `/etc` and not `/usr` because rootless Quadlet has **no `/usr` search path** — `man podman-systemd.unit` lists only `$XDG_RUNTIME_DIR/containers/systemd/`, `~/.config/containers/systemd/`, `/etc/containers/systemd/users/$(UID)` and `/etc/containers/systemd/users/`. The rootful list *does* include `/usr/share/containers/systemd/`, so going rootful would restore the `/usr` placement — at the cost of the security property that made podman the right engine (see the socket note in README). This is not a breach of Atomic State Policy item 1, which forbids mutating `/etc` imperatively at runtime, not shipping into it via the image overlay |
-| `files/justfiles/` | Host-side `ujust` recipes (66-silver-goggles.just, 67-casting.just, 68-nomad.just, 95-bazzite-dx.just), installed by `build_files/50-justfiles.sh` |
+| `files/system/etc/containers/systemd/users/` | **Rootless Quadlet units** (`.container`/`.network`) for the DX stack (`dx-stack.network`, `llama-swap`, Agent Mesh, AI Studio), turned into `.service` by a systemd generator. Under `/etc` and not `/usr` because rootless Quadlet has **no `/usr` search path** — `man podman-systemd.unit` lists only `$XDG_RUNTIME_DIR/containers/systemd/`, `~/.config/containers/systemd/`, `/etc/containers/systemd/users/$(UID)` and `/etc/containers/systemd/users/`. This is not a breach of Atomic State Policy item 1, which forbids mutating `/etc` imperatively at runtime, not shipping into it via the image overlay |
+| `files/justfiles/` | Host-side `ujust` recipes (65-dx-services.just, 66-silver-goggles.just, 67-casting.just, 68-llama.just, 95-bazzite-dx.just), installed by `build_files/50-justfiles.sh` |
 | `files/system/usr/share/ublue-os/casting/` | Staged casting **config template** (`uxplayrc.tmpl`) copied into `$HOME` by `ujust` on request. The units themselves live in `usr/lib/systemd/user/` |
 | `just/` | Modular Just recipe files (build, dev, maint, status) |
 | `scripts/` | Utility scripts (`verify-image.sh`, `sign-kmod.sh`, `load-image.sh`, `dev-shell.sh`) |
@@ -168,7 +167,7 @@ Immutable/atomic host — imperative system mutations on the live host are forbi
 
 ### `/usr` is declarative. `/etc` is only seeded. Know which one you are writing to.
 
-"Declarative and immutable" is true of `/usr` and merely *advisory* for `/etc`, and conflating the two produced nearly every wrong diagnosis this layer has recorded. **26 of the 112 files this image ships land in `/etc`** — not the periphery: all six NOMAD Quadlet units, `cockpit.conf`, the resolved DNS drop-in, `/etc/skel`.
+"Declarative and immutable" is true of `/usr` and merely *advisory* for `/etc`, and conflating the two produced nearly every wrong diagnosis this layer has recorded. A significant set of image files land in `/etc` — including all rootless DX Quadlet units, `cockpit.conf`, the resolved DNS drop-in, and `/etc/skel`.
 
 | | `/usr` (86 files) | `/etc` (26 files) |
 | :--- | :--- | :--- |
@@ -243,7 +242,7 @@ The AI Studio stack follows a **Single Unified Mode** architecture based on **Ro
 
 ### 🌐 Browser & AI Agent Mesh Architecture
 
-The Agent Mesh integrates privacy-respecting search, web intelligence, and headless automation for AI agents (Claude, Gemini, NOMAD) following a strict **Tailscale-first** and **KISS Delegation** approach. Client tools, MCP servers, and governance policies are managed in user space (e.g. via personal harness or dotfiles), decoupling agent consumption from the host OS image.
+The Agent Mesh integrates privacy-respecting search, web intelligence, and headless automation for AI agents (Claude, Gemini, OpenCode, Pi) following a strict **Tailscale-first** and **KISS Delegation** approach. Client tools, MCP servers, and governance policies are managed in user space (e.g. via personal harness or dotfiles), decoupling agent consumption from the host OS image.
 
 - **SearXNG Metasearch (`mesh-searxng.container`, Port :61387)**:
   - Aggregates 10 unpolluted spheres: `general` (Brave API, Google CSE, Bing, Yandex, Naver, DuckDuckGo, Wikipedia, Wikidata), `it`, `science` (arXiv, Semantic Scholar, OpenAlex, Anna's Archive), `indie` (Marginalia, Neocities), `p2p` (Mwmbl, YaCy), `onions` (Ahmia via Tor), `i2p` (Legwork via i2pd), `archive` (OpenLibrary, Z-Library, Anna's Archive), `local` (Recoll Xapian index of user workspaces and `~/Documents`), and `forums` (Zenn, Qiita, V2EX, OpenNET — free public APIs/HTML separated from `general` latency).
@@ -254,15 +253,15 @@ The Agent Mesh integrates privacy-respecting search, web intelligence, and headl
   - Recipes: `72-agent-mesh.just` (`ujust mesh [up|down|status|remote] searxng`, `ujust mesh canary`).
 
 - **Vane AI Search & Research (`mesh-vane.container`, Port :61385)**:
-  - Perplexica fork powered by nomad-llama (OpenAI provider `http://llama:8080/v1`, chat + embeddings) and SearXNG metasearch.
-  - Bounds: `Memory=1.5G` ceiling enforced. `ujust mesh up vane` starts nomad-llama when a llama-swap config exists; `ujust mesh vane-llama-sync` registers its models in Vane.
+  - Perplexica fork powered by `llama-swap` (OpenAI provider `http://llama:8080/v1`, chat + embeddings) and SearXNG metasearch.
+  - Bounds: `Memory=1.5G` ceiling enforced. `ujust mesh up vane` starts `llama-swap` when a llama-swap config exists; `ujust mesh vane-llama-sync` registers its models in Vane.
   - Tailscale-first: `ujust mesh remote on vane` publishes TLS endpoint at `https://<tailscale-fqdn>:61385`.
   - Recipes: `72-agent-mesh.just` (`ujust mesh [up|down|status|remote] vane`, `ujust mesh vane-llama-sync`).
 
 - **Trawl Anti-Bot Solver (`mesh-trawl.container`, Port :8191 / :8192)**:
   - Cloudflare Turnstile, DDoS-Guard & WAF bypass engine powered by Camoufox Firefox + `TIER1_TRANSPORT=wreq` (Firefox TLS/HTTP2 impersonation) + Whisper STT audio solver.
   - Standby by default (0 MB cold-boot). Auto-started transparently or via `ujust mesh up trawl`.
-  - Session and clearance cookie persistence via Redis DB 2 (`nomad-redis:6379/2`).
+  - Session and clearance cookie persistence via Redis DB 2 (`mesh-redis:6379/2`, alias `redis`).
   - Recipes: `72-agent-mesh.just` (`ujust mesh [up|down|status|logs] trawl`).
 
 - **Cloudflare WARP Secondary Egress (`mesh-warp.container`, Port :40000, opt-in)**:

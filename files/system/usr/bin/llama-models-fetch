@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # llama-models-fetch — download GGUF weights declared in a catalog and verify their sha256.
 #
-# Part of the optional nomad-llama DX layer (see nomad-llama.container). The catalog is the
+# Part of the optional llama-swap DX layer (see llama-swap.container). The catalog is the
 # user's; the image only ships an example so the service works out of the box.
 #
 # Catalog (JSON): { "models": [ { "id", "repo", "file", "sha256", "size", "status" }, ... ] }
@@ -10,8 +10,8 @@
 #   candidate | promoted | retired — retired entries are skipped.
 #
 # Lookup order: $LLAMA_MODELS_CATALOG, ~/.config/llama-swap/catalog.json,
-#               /usr/share/nomad-llama/catalog.example.json
-# Destination:  $GGUF_ROOT/<repo>/<file>   (default /var/srv/nomad/gguf, mounted in nomad-llama
+#               /usr/share/llama-swap/catalog.example.json
+# Destination:  $GGUF_ROOT/<repo>/<file>   (default /var/srv/llama/gguf, mounted in llama-swap
 #               at /models/gguf, so a config.yaml `cmd:` uses /models/gguf/<repo>/<file>)
 #
 # Usage:
@@ -25,13 +25,13 @@
 # (aria2c if installed, otherwise curl -C -). Undo: rm the file under $GGUF_ROOT/<repo>/.
 set -euo pipefail
 
-GGUF_ROOT="${GGUF_ROOT:-/var/srv/nomad/gguf}"
+GGUF_ROOT="${GGUF_ROOT:-/var/srv/llama/gguf}"
 if [[ -n "${LLAMA_MODELS_CATALOG:-}" ]]; then
 	CATALOG="$LLAMA_MODELS_CATALOG"
 elif [[ -f "$HOME/.config/llama-swap/catalog.json" ]]; then
 	CATALOG="$HOME/.config/llama-swap/catalog.json"
 else
-	CATALOG=/usr/share/nomad-llama/catalog.example.json
+	CATALOG=/usr/share/llama-swap/catalog.example.json
 fi
 [[ -f "$CATALOG" ]] || {
 	echo "catalog not found: $CATALOG" >&2

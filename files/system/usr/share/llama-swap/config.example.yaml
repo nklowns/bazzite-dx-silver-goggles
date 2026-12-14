@@ -1,0 +1,81 @@
+# llama-swap — example config (optional DX layer).
+#
+# `ujust llama up` copies this to ~/.config/llama-swap/config.yaml when that file does not exist.
+# Edit it there (or replace it with your own/generated one); llama-swap mounts it read-only at
+# /app/config.yaml and reloads it on in-place edits (-watch-config).
+#
+# Paths inside the container (see llama-swap.container):
+#   /app/llama-server      llama.cpp server, CUDA 13 build (unified image; also on PATH as
+#                          llama-server, next to ik-llama-server, whisper-server, sd-server)
+#   /models/gguf/<repo>/<file>   weights fetched by `ujust llama models-fetch`
+# Reference: https://github.com/mostlygeek/llama-swap/blob/main/docs/config.example.yaml
+#
+# The default below mirrors the curated set for a 6 GB GPU (RTX 3060 Laptop): one model in VRAM at
+# a time, MoE experts of the 35B kept in system RAM with adaptive GPU expert cache, MTP speculative
+# decoding on the dense 4B model. `--cpu-strict 1` is omitted on purpose (measured -8.3% decode on
+# the 35B and -2.3% on the 4B at 32k context).
+
+healthCheckTimeout: 240
+logLevel: info
+
+models:
+  "qwen3.5-4b":
+    cmd: |
+      /app/llama-server --port ${PORT} --host 127.0.0.1 --jinja -ngl 999
+      -m /models/gguf/unsloth/Qwen3.5-4B-MTP-GGUF/Qwen3.5-4B-UD-Q4_K_XL.gguf
+      -c 49152 -fa on -t 6 -C 0x555 -np 1 -ctk q8_0 -ctv q8_0
+      --cache-prompt --cache-reuse 256 --no-cache-idle-slots
+      --mmproj /models/gguf/unsloth/Qwen3.5-4B-MTP-GGUF/mmproj-F16.gguf --no-mmproj-offload
+      --spec-type draft-mtp,ngram-mod --spec-draft-n-max 2 -ctkd q8_0 -ctvd q8_0
+      --reasoning-budget 2500
+    # Thinking off by default (fast agent turns); request "qwen3.5-4b:think" to enable it on the
+    # same loaded process.
+    filters:
+      setParams: {"chat_template_kwargs": {"enable_thinking": false}}
+      setParamsByID: {"${MODEL_ID}:think": {"chat_template_kwargs": {"enable_thinking": true}}}
+    ttl: 600
+    unloadTimeout: 60
+
+  # 35B-A3B (MoE, ~3B active per token) — quality tier. Experts in system RAM via --n-cpu-moe 40
+  # with a 1 GiB adaptive GPU expert cache (--moe-cache-mib 1024 --moe-cache-cpu-share 0.99;
+  # measured +16.5% to +21.8% decode at 32k with identical T2 quality). Projector stays on CPU so
+  # the cache fits comfortably inside 6 GB (~5.1 GiB peak).
+  "qwen3.6-35b":
+    cmd: |
+      /app/llama-server --port ${PORT} --host 127.0.0.1 --jinja -ngl 999
+      -m /models/gguf/huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF/Huihui-Qwen3.6-35B-A3B-abliterated-ggml-model-Q4_K.gguf
+      -c 131072 -fa on --n-cpu-moe 40 --moe-cache-mib 1024 --moe-cache-cpu-share 0.99
+      -t 6 -C 0x555 -b 2048 -ub 2048 -np 1 -ctk q8_0 -ctv q8_0
+      --cache-prompt --cache-reuse 256 --no-cache-idle-slots
+      --mmproj /models/gguf/ggml-org/Qwen3.6-35B-A3B-GGUF/mmproj-Qwen3.6-35B-A3B-Q8_0.gguf
+      --image-max-tokens 1536 --no-mmproj-offload
+    ttl: 600
+    unloadTimeout: 60
+
+  # Embedding model for RAG, Vane and semantic reranking.
+  #  - CUDA_VISIBLE_DEVICES= keeps it 100% on the CPU: with -ngl 0 the CUDA backend would still
+  #    allocate its compute buffer on the GPU and fail next to a loaded chat model.
+  #  - embeddings need the whole input in one ubatch, and -np 1 keeps -c from being split per slot.
+  "nomic-embed-text:v1.5":
+    cmd: |
+      /app/llama-server --port ${PORT} --host 127.0.0.1 -ngl 0
+      -m /models/gguf/nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.f16.gguf
+      --embeddings --pooling mean -c 8192 -np 1 -b 8192 -ub 8192 -t 4
+    env:
+      - "CUDA_VISIBLE_DEVICES="
+    # `task` is read by `ujust mesh vane-llama-sync` (llama-swap reserves `type`).
+    metadata: {"task": "embedding", "dims": 768}
+    ttl: 0
+
+# The embedding model lives in its own persistent group, so loading or swapping a chat model on the
+# GPU never unloads it (and it never takes VRAM from the chat model).
+routing:
+  router:
+    use: group
+    settings:
+      groups:
+        embeddings:
+          swap: false
+          exclusive: false
+          persistent: true
+          members: ["nomic-embed-text:v1.5"]

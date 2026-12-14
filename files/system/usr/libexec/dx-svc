@@ -8,14 +8,14 @@
 #
 # Policy:
 #   - START, NOT ENABLE by default (lingering is enabled on this host).
-#   - Never exposes nomad-llama (:61383) over Tailscale.
+#   - Never exposes llama-swap (:61383) over Tailscale.
 #   - Never runs `podman system prune -a`; prune is strictly allowlisted to Quadlet repos.
 set -euo pipefail
 
 UNIT_DIR="${DX_SVC_UNIT_DIR:-/etc/containers/systemd/users}"
 SERVE_BIN="${DX_SVC_SERVE_BIN:-/usr/libexec/bazzite-dx-serve}"
 OFFLINE_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/dx-svc/offline.env"
-GGUF_DIR="${DX_SVC_GGUF_DIR:-/var/srv/nomad/gguf}"
+GGUF_DIR="${DX_SVC_GGUF_DIR:-/var/srv/llama/gguf}"
 LLAMA_CFG="${DX_SVC_LLAMA_CFG:-$HOME/.config/llama-swap/config.yaml}"
 LLAMA_CATALOG="${DX_SVC_LLAMA_CATALOG:-$HOME/.config/llama-swap/catalog.json}"
 
@@ -40,7 +40,7 @@ usage() {
 		  prune [--apply] [--gguf]       Podar containers/imagens órfãs da allowlist; GGUFs só se status=retired no catálogo
 
 		Grupos aceitos como alvo: all, gpu, mesh, aistudio
-		Apelidos: visual, audio, llama, nomad, searxng, vane, recoll, tor, i2p, trawl, lightpanda
+		Apelidos: visual, audio, llama, redis, searxng, vane, recoll, tor, i2p, trawl, warp, lightpanda
 	EOF
 	exit 2
 }
@@ -65,10 +65,8 @@ short_name() {
 	case "$1" in
 	aistudio-visual) echo "visual" ;;
 	aistudio-audio) echo "audio" ;;
-	nomad-llama) echo "llama" ;;
-	nomad-admin) echo "nomad" ;;
-	nomad-mysql) echo "mysql" ;;
-	nomad-redis) echo "redis" ;;
+	llama-swap) echo "llama" ;;
+	mesh-redis) echo "redis" ;;
 	mesh-searxng) echo "searxng" ;;
 	mesh-vane) echo "vane" ;;
 	mesh-recoll) echo "recoll" ;;
@@ -86,10 +84,8 @@ resolve_unit() {
 	case "$raw" in
 	visual | comfyui | aistudio-visual) mapped="aistudio-visual" ;;
 	audio | tts | voicestudio | aistudio-audio) mapped="aistudio-audio" ;;
-	llama | llm | nomad-llama) mapped="nomad-llama" ;;
-	nomad | nomad-admin) mapped="nomad-admin" ;;
-	mysql | nomad-mysql) mapped="nomad-mysql" ;;
-	redis | nomad-redis) mapped="nomad-redis" ;;
+	llama | llm | llama-swap) mapped="llama-swap" ;;
+	redis | mesh-redis) mapped="mesh-redis" ;;
 	searxng | mesh-searxng) mapped="mesh-searxng" ;;
 	vane | perplexica | mesh-vane) mapped="mesh-vane" ;;
 	recoll | mesh-recoll) mapped="mesh-recoll" ;;
@@ -110,7 +106,7 @@ resolve_unit() {
 expand_group() {
 	case "$1" in
 	mesh | agent-mesh)
-		printf '%s\n' mesh-tor mesh-i2pd mesh-trawl mesh-searxng mesh-recoll mesh-vane lightpanda
+		printf '%s\n' mesh-redis mesh-tor mesh-i2pd mesh-trawl mesh-searxng mesh-recoll mesh-vane lightpanda
 		;;
 	aistudio)
 		printf '%s\n' aistudio-visual aistudio-audio
@@ -189,7 +185,7 @@ pick_unit() {
 			continue
 		fi
 		if [[ "$filter" == "remote" ]]; then
-			[[ "$u" == "nomad-llama" ]] && continue
+			[[ "$u" == "llama-swap" ]] && continue
 			local p
 			p="$(unit_primary_port "$u")"
 			[[ -n "$p" && "$p" -ge 61300 && "$p" -le 61399 ]] || continue
@@ -236,7 +232,7 @@ cmd_status() {
 				listen="fechada"
 			fi
 			printf '%-14s %s\n' "porta ${port}:" "$listen"
-			if [[ "$port" -ge 61300 && "$port" -le 61399 && "$u" != "nomad-llama" ]]; then
+			if [[ "$port" -ge 61300 && "$port" -le 61399 && "$u" != "llama-swap" ]]; then
 				serve_st="$("$SERVE_BIN" status "$port" "$port" http 2>/dev/null || echo "absent")"
 				printf '%-14s %s\n' "tailnet:" "$serve_st"
 				if [[ "$serve_st" == "ok" ]]; then
@@ -269,9 +265,9 @@ cmd_status() {
 		else
 			lb="-"
 		fi
-		if [[ -n "$port" && "$port" -ge 61300 && "$port" -le 61399 && "$u" != "nomad-llama" ]]; then
+		if [[ -n "$port" && "$port" -ge 61300 && "$port" -le 61399 && "$u" != "llama-swap" ]]; then
 			tailnet="$("$SERVE_BIN" status "$port" "$port" http 2>/dev/null || echo "absent")"
-		elif [[ "$u" == "nomad-llama" ]]; then
+		elif [[ "$u" == "llama-swap" ]]; then
 			tailnet="local-only"
 		else
 			tailnet="-"
@@ -299,19 +295,12 @@ cmd_status() {
 _pre_start_hook() {
 	local u="$1"
 	case "$u" in
-	nomad-admin)
-		if [[ ! -d /var/srv/nomad/storage ]]; then
-			echo "❌ /var/srv/nomad/storage não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
-			return 1
-		fi
-		/usr/libexec/project-nomad-bootstrap-env
-		;;
-	nomad-llama)
+	llama-swap)
 		local cfg="$LLAMA_CFG"
 		if [[ ! -e "$cfg" ]]; then
 			mkdir -p "$(dirname "$cfg")"
-			if [[ -f /usr/share/nomad-llama/config.example.yaml ]]; then
-				cp /usr/share/nomad-llama/config.example.yaml "$cfg"
+			if [[ -f /usr/share/llama-swap/config.example.yaml ]]; then
+				cp /usr/share/llama-swap/config.example.yaml "$cfg"
 				echo "📝 Config inicial criada em $cfg."
 			fi
 		fi
@@ -339,9 +328,9 @@ _pre_start_hook() {
 			echo "→ Iniciando dependência SearXNG..."
 			systemctl --user start mesh-searxng.service
 		fi
-		if [[ -e "$LLAMA_CFG" ]] && ! systemctl --user is-active --quiet nomad-llama.service; then
-			echo "→ Iniciando dependência nomad-llama..."
-			systemctl --user start nomad-llama.service
+		if [[ -e "$LLAMA_CFG" ]] && ! systemctl --user is-active --quiet llama-swap.service; then
+			echo "→ Iniciando dependência llama-swap..."
+			systemctl --user start llama-swap.service
 		fi
 		;;
 	mesh-recoll)
@@ -418,10 +407,6 @@ _start_one() {
 	systemctl --user daemon-reload
 	systemctl --user start "${u}.service"
 
-	if [[ "$u" == "nomad-admin" ]]; then
-		podman start nomad_qdrant 2>/dev/null || true
-	fi
-
 	local port
 	port="$(unit_primary_port "$u")"
 	if [[ -n "$port" ]]; then
@@ -455,16 +440,10 @@ cmd_up() {
 
 _stop_one() {
 	local u="$1"
-	if [[ "$u" == "nomad-admin" ]]; then
-		podman stop nomad_qdrant 2>/dev/null || true
-		systemctl --user stop nomad-admin.service nomad-mysql.service nomad-redis.service 2>/dev/null || true
-		echo "🛑 nomad (admin/mysql/redis) parado."
-		return 0
-	fi
 	systemctl --user stop "${u}.service" 2>/dev/null || true
 	echo "🛑 $(short_name "$u") parado."
-	if [[ "$u" == "mesh-vane" ]] && systemctl --user is-active --quiet nomad-llama.service 2>/dev/null; then
-		echo "💡 nomad-llama ainda está ativo (pode estar segurando VRAM). Para liberar: ujust llama unload ou ujust svc down llama"
+	if [[ "$u" == "mesh-vane" ]] && systemctl --user is-active --quiet llama-swap.service 2>/dev/null; then
+		echo "💡 llama-swap ainda está ativo (pode estar segurando VRAM). Para liberar: ujust llama unload ou ujust svc down llama"
 	fi
 }
 
@@ -495,14 +474,9 @@ cmd_down() {
 		fi
 		;;
 	all)
-		# Stop nomad-admin before mysql/redis to avoid Requires= failure logs.
 		local u
-		if systemctl --user is-active --quiet nomad-admin.service 2>/dev/null; then
-			_stop_one nomad-admin
-		fi
 		while IFS= read -r u; do
 			[[ -n "$u" ]] || continue
-			[[ "$u" == "nomad-admin" || "$u" == "nomad-mysql" || "$u" == "nomad-redis" ]] && continue
 			if systemctl --user is-active --quiet "${u}.service" 2>/dev/null; then
 				_stop_one "$u"
 			fi
@@ -558,8 +532,8 @@ cmd_remote() {
 	local u
 	u="$(resolve_unit "$target")"
 
-	if [[ "$u" == "nomad-llama" ]]; then
-		echo "❌ nomad-llama (:61383) não possui autenticação e nunca deve ser exposto no tailnet." >&2
+	if [[ "$u" == "llama-swap" ]]; then
+		echo "❌ llama-swap (:61383) não possui autenticação e nunca deve ser exposto no tailnet." >&2
 		exit 1
 	fi
 
@@ -582,21 +556,10 @@ cmd_remote() {
 		"$SERVE_BIN" ensure "$port"
 		local dns
 		dns="$(tailscale status --self --json 2>/dev/null | jq -r '.Self.DNSName' | sed 's/\.$//' || true)"
-		if [[ "$u" == "nomad-admin" && -n "$dns" && "$dns" != "null" && -f /var/srv/nomad/.env ]]; then
-			local new_url="https://${dns}:${port}"
-			if ! grep -q "^URL=${new_url}$" /var/srv/nomad/.env 2>/dev/null; then
-				sed -i "s|^URL=.*|URL=${new_url}|" /var/srv/nomad/.env
-				systemctl --user try-restart nomad-admin.service
-			fi
-		fi
 		echo "✅ $(short_name "$u") remoto: https://${dns:-localhost}:${port}"
 		;;
 	off)
 		"$SERVE_BIN" off "$port" || true
-		if [[ "$u" == "nomad-admin" && -f /var/srv/nomad/.env ]]; then
-			sed -i 's|^URL=.*|URL=http://localhost:61380|' /var/srv/nomad/.env
-			systemctl --user try-restart nomad-admin.service
-		fi
 		echo "🔓 $(short_name "$u") removido do Tailscale Serve."
 		;;
 	esac
@@ -843,7 +806,7 @@ cmd_prune() {
 		echo "✅ Nenhuma imagem órfã no escopo."
 	fi
 
-	# 2. Retired GGUFs in /var/srv/nomad/gguf, classified by the catalog.
+	# 2. Retired GGUFs in /var/srv/llama/gguf, classified by the catalog.
 	#
 	# Absence from config.yaml is NOT evidence that a weight has no slot: the MTP graft donors,
 	# rollback copies and multi-part shards are legitimately unreferenced. Removal is driven by

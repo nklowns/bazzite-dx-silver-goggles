@@ -12,7 +12,7 @@ linked, not repeated here.
 | :--- | :--- |
 | Unit | `aistudio-audio.container` → `aistudio-audio.service`, rootless Quadlet (user) |
 | Port | `127.0.0.1:61386` → container `3900` |
-| Network | `project-nomad_default`, aliases `aistudio-audio`, `audio`, `voicestudio`, `tts`, `voice`, `whisper` |
+| Network | `dx_stack` (`dx-stack.network`), aliases `aistudio-audio`, `audio`, `voicestudio`, `tts`, `voice`, `whisper` |
 | GPU | `AddDevice=nvidia.com/gpu=all` (CDI) |
 | Data | `/var/srv/audio/data` → `/app/omnivoice_data` |
 | Deliverables | `%h/Music/AI_Studio` → `/app/omnivoice_data/output` |
@@ -51,7 +51,7 @@ The unit publishes on loopback only and is reachable over the tailnet through `t
 `Network=host` units are reported for manual review instead; this unit is not one of them.
 
 The container network aliases exist for in-stack callers (the Command Center and anything on
-`project-nomad_default`) that should reach `http://audio:3900` without touching the host port.
+`dx_stack`) that should reach `http://audio:3900` without touching the host port.
 
 ## Auth model
 

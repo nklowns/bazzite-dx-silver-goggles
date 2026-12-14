@@ -1,7 +1,7 @@
 # I2P (i2pd) Client Daemon — Agent Mesh darknet & eepsite proxy provider
 #
 # Part of the Agent Mesh. Operates autonomously on the shared OCI network.
-# Provides HTTP proxy (:4444) and SOCKS proxy (:4447) to nomad_searxng and mesh_fetch for .i2p eepsites.
+# Provides HTTP proxy (:4444) and SOCKS proxy (:4447) to mesh_searxng and mesh_fetch for .i2p eepsites.
 # Publishes to loopback (127.0.0.1:4444, 127.0.0.1:4447, 127.0.0.1:7070); internal alias `i2pd`.
 #
 # [Install] is omitted on purpose: preserves Boot Impact Policy under user lingering.
@@ -15,7 +15,7 @@ StartLimitBurst=5
 [Container]
 Image=docker.io/purplei2p/i2pd:latest@sha256:389841f97dfc09b27514965f79b6c6deeaf2ea1b0d71c6acbab31a32e862e74d
 ContainerName=mesh_i2pd
-Network=project-nomad_default.network
+Network=dx-stack.network
 NetworkAlias=i2pd
 
 # Resource bounds per Workstation & Gaming Policy

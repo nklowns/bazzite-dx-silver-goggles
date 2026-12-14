@@ -1,5 +1,5 @@
 # ==============================================================================
-# Recoll Configuration Template — Bazzite Agent Mesh & Project NOMAD
+# Recoll Configuration Template — Bazzite Agent Mesh
 # ==============================================================================
 # Whitelist of top directories to index (inside the container namespaces)
 topdirs = /export/Documents

@@ -187,7 +187,7 @@ absorva os 482 GiB de dados da p2. A p6 tem 7 GiB livres; mesmo com `balance` li
 | `~/.local/share/containers` | 185 GiB |
 | `~/dev` | 181 GiB |
 | `/var/srv/visual` | 160 GiB |
-| `/var/srv/nomad` (GGUF + storage) | 127 GiB |
+| `/var/srv/llama/gguf` (GGUF weights) | 127 GiB |
 | `~/Downloads` | 80 GiB |
 | podman reclaimable | ~115 GiB |
 

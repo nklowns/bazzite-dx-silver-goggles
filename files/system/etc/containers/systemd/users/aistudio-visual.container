@@ -1,5 +1,5 @@
 # AI Studio — Visual Studio (ComfyUI Image, Video & Facial Animation).
-# Independent DX service decoupled from Project NOMAD.
+# Independent DX service on the shared dx-stack OCI network.
 #
 # MEMORY ARCHITECTURE FOR 6GB VRAM + 64GB DDR5
 # ---------------------------------------------
@@ -28,7 +28,7 @@ StartLimitBurst=5
 [Container]
 Image=docker.io/yanwk/comfyui-boot:cu130-slim-v2@sha256:dccff16a41b6b4ecee0cf3e9ec2d8783dad65620b97225a4585d87e5468f79ae
 ContainerName=aistudio_visual
-Network=project-nomad_default.network
+Network=dx-stack.network
 NetworkAlias=aistudio-visual
 NetworkAlias=comfyui
 NetworkAlias=visual

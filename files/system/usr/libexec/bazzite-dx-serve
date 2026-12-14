@@ -4,7 +4,7 @@
 #
 # WHY THIS EXISTS
 # ---------------
-# Three recipes (remote-ide-setup, remote-cockpit-setup, remote-nomad-setup) each carried their
+# Multiple remote-setup recipes (code-server, Cockpit, DX Quadlets) previously carried their
 # own copy of the same idempotency guard:
 #
 #     if tailscale serve status | grep -q 'proxy http://127.0.0.1:61337'; then

@@ -95,18 +95,16 @@ readonly AUDIT_REGISTRY=(
 	"file|/usr/lib/tmpfiles.d/libvirt-cache.conf|Policy: Libvirt Cache Tmpfiles|Error"
 
 	# Quadlet units, not systemd units — they live under /etc because rootless Quadlet has no
-	# /usr search path (see the header of nomad-admin.container). `unit|` cannot verify them:
+	# /usr search path (see dx-stack.network). `unit|` cannot verify them:
 	# systemd-analyze does not know the .container format, and the generated .service files
 	# only exist once the generator has run against a real user session. The behavioural check
 	# that does work is `quadlet -dryrun`, which needs a podman that can reach its own storage
 	# — the build container has neither, so it would pass vacuously. Same reasoning that kept
 	# a udev-rule assert out of this registry. Verified by hand instead, and the generator
 	# output is what the unit comments record.
-	"file|/etc/containers/systemd/users/project-nomad_default.network|Asset: NOMAD Quadlet Network|Error"
-	"file|/etc/containers/systemd/users/nomad-admin.container|Asset: NOMAD Quadlet Command Center|Error"
-	"file|/etc/containers/systemd/users/nomad-mysql.container|Asset: NOMAD Quadlet MySQL|Error"
-	"file|/etc/containers/systemd/users/nomad-redis.container|Asset: NOMAD Quadlet Redis|Error"
-	"file|/etc/containers/systemd/users/nomad-llama.container|Asset: NOMAD Quadlet llama-swap + llama.cpp CUDA|Error"
+	"file|/etc/containers/systemd/users/dx-stack.network|Asset: DX Stack Quadlet Network|Error"
+	"file|/etc/containers/systemd/users/mesh-redis.container|Asset: Agent Mesh Redis Quadlet|Error"
+	"file|/etc/containers/systemd/users/llama-swap.container|Asset: llama-swap + llama.cpp CUDA Quadlet|Error"
 	"file|/etc/containers/systemd/users/mesh-searxng.container|Asset: SearXNG Quadlet|Error"
 	"file|/etc/containers/systemd/users/mesh-vane.container|Asset: Vane AI Search Quadlet|Error"
 	"file|/etc/containers/systemd/users/mesh-tor.container|Asset: Tor SOCKS5 Quadlet|Error"
@@ -124,21 +122,19 @@ readonly AUDIT_REGISTRY=(
 	"file|/etc/containers/systemd/users/mediamtx.container|Asset: MediaMTX Quadlet|Error"
 	"file|/usr/lib/systemd/user/webcam-receiver.service|Asset: Webcam Receiver Unit|Error"
 	"unit|/usr/lib/systemd/user/webcam-receiver.service|Behaviour: Webcam Receiver Unit Parses Clean|Error"
+	"file|/usr/lib/tmpfiles.d/dx-llama.conf|Policy: llama-swap & Redis Storage Structure|Error"
 	"file|/usr/lib/tmpfiles.d/aistudio-visual.conf|Policy: AI Studio Visual Storage Structure|Error"
 	"file|/usr/lib/tmpfiles.d/aistudio-audio.conf|Policy: AI Studio Audio Storage Structure|Error"
 	"file|/usr/lib/tmpfiles.d/ai-search.conf|Policy: AI Search Storage Structure|Error"
 	"file|/usr/lib/tmpfiles.d/mediamtx.conf|Policy: MediaMTX Storage Structure|Error"
 	"file|/usr/share/bazzite-dx/aistudio-visual/requirements.txt|Asset: AI Studio Visual Requirements|Error"
 	"file|/usr/share/bazzite-dx/aistudio-visual/constraints.txt|Asset: AI Studio Visual Constraints|Error"
-	"file|/usr/libexec/project-nomad-bootstrap-env|Asset: Project NOMAD Secret Bootstrap|Error"
 	"file|/usr/libexec/agent-mesh-bootstrap-env|Asset: Agent Mesh Secret Bootstrap|Error"
 	"file|/usr/libexec/bazzite-dx-recoll-index|Asset: Recoll Indexer Helper|Error"
 	"file|/usr/bin/lightpanda|Asset: Lightpanda CLI Wrapper|Error"
-	"file|/usr/libexec/project-nomad-loopback-apps|Asset: NOMAD Supply Depot Loopback Enforcer|Error"
-	"file|/usr/bin/llama-models-fetch|Asset: GGUF Catalog Fetcher (nomad-llama)|Error"
-	"file|/usr/share/nomad-llama/config.example.yaml|Asset: nomad-llama Default Config|Error"
-	"file|/usr/share/nomad-llama/catalog.example.json|Asset: nomad-llama Default Catalog|Error"
-	"file|/usr/share/applications/project-nomad.desktop|Asset: Project NOMAD Desktop Launcher|Error"
+	"file|/usr/bin/llama-models-fetch|Asset: GGUF Catalog Fetcher (llama-swap)|Error"
+	"file|/usr/share/llama-swap/config.example.yaml|Asset: llama-swap Default Config|Error"
+	"file|/usr/share/llama-swap/catalog.example.json|Asset: llama-swap Default Catalog|Error"
 	"file|/usr/lib/systemd/system/nvidia-persistenced.service.d/10-device-nodes.conf|Asset: NVIDIA Persistenced Device-Node Override|Error"
 	"file|/usr/lib/systemd/system/ublue-nvctk-cdi.service.d/10-after-persistenced.conf|Asset: CDI Generation Ordering Override|Error"
 	"file|/usr/lib/systemd/system/cockpit.socket.d/10-port.conf|Asset: Cockpit Port Relocation (61390)|Error"
@@ -150,7 +146,6 @@ readonly AUDIT_REGISTRY=(
 	# looks fine. Presence is a weak assert, but losing this file is a silent breakage.
 	"file|/etc/cockpit/cockpit.conf|Policy: Cockpit Reverse-Proxy Origin Handling|Error"
 	"file|/usr/share/cockpit/ctop/manifest.json|Asset: Cockpit Top (ctop) Extension|Error"
-	"file|/usr/lib/firewalld/services/project-nomad.xml|Asset: Project NOMAD Firewalld Policy|Error"
 
 	"target|graphical.target|Policy: Default Graphical Target|Warn"
 

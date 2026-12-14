@@ -1,7 +1,7 @@
-# Tor SOCKS5 Proxy — Agent Mesh & NOMAD darknet / privacy provider
+# Tor SOCKS5 Proxy — Agent Mesh darknet / privacy provider
 #
 # Part of the Agent Mesh. Operates autonomously on the shared OCI network.
-# Provides SOCKS5 proxy to nomad_searxng for .onion search (Ahmia) and selective routing.
+# Provides SOCKS5 proxy to mesh_searxng for .onion search (Ahmia) and selective routing.
 # Publishes strictly to loopback (127.0.0.1:9050); internal alias `tor:9050`.
 #
 # [Install] is omitted on purpose: podman-user-generator links any unit with [Install] into
@@ -16,7 +16,7 @@ StartLimitBurst=5
 [Container]
 Image=docker.io/osminogin/tor-simple:latest@sha256:66ef601cad46f8058aaf5f5ce99844bf3ac02754696d283a71cb3e3b7caaad3d
 ContainerName=mesh_tor
-Network=project-nomad_default.network
+Network=dx-stack.network
 NetworkAlias=tor
 Exec=tor --SocksPort 0.0.0.0:9050 --HTTPTunnelPort 0.0.0.0:9080
 

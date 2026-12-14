@@ -8,7 +8,7 @@ check:
     #!/usr/bin/env bash
     # A recipe with a shebang exits with the status of its LAST command, so the original
     # version of this reported success for everything except `just lint`. Measured: with
-    # `{{{{.Names}}}}` written unescaped in 68-nomad.just, `just --fmt --check` printed
+    # `{{{{.Names}}}}` written unescaped in a justfile, `just --fmt --check` printed
     #     error: unknown start of token '.'
     # and `just check` still exited 0. Justfile syntax, the workflow/action checks and the
     # zsh/fish parses were all being discarded the same way. Collect into rc and exit on it.

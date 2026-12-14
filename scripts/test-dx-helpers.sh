@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Hermetic smoke tests for critical DX helpers:
 #   - files/system/usr/libexec/bazzite-dx-serve
-#   - files/system/usr/libexec/project-nomad-loopback-apps (PortBindings rewriter)
 #   - files/system/usr/libexec/bazzite-dx-recoll-index
 #   - files/system/usr/lib/tmpfiles.d/*.conf (/var/srv +C contract)
 set -euo pipefail
@@ -116,47 +115,7 @@ assert_ok "bazzite-dx-serve: ensure fails when tailscale stopped" test_serve_ens
 assert_ok "bazzite-dx-serve: ensure publishes absent port" test_serve_ensure_publishes
 assert_ok "bazzite-dx-serve: ensure warns without clobbering misplaced listener" test_serve_ensure_misplaced_does_not_overwrite
 
-# --- 2. project-nomad-loopback-apps (PortBindings rewriter) -------------------
-test_loopback_rewrite() {
-	python3 - <<'PY'
-import base64, json, re
-
-def rewrite_rows(rows):
-    out = []
-    for line in rows.splitlines():
-        name, b64 = line.split("\t", 1)
-        if not re.fullmatch(r"[a-z0-9_]+", name):
-            continue
-        cfg = json.loads(base64.b64decode(b64.replace("\\n", "")))
-        changed = False
-        for bindings in (cfg.get("HostConfig", {}).get("PortBindings") or {}).values():
-            for b in bindings or []:
-                if b.get("HostIp") in (None, "", "0.0.0.0", "::"):
-                    b["HostIp"] = "127.0.0.1"
-                    changed = True
-        if changed:
-            out.append((name, cfg))
-    return out
-
-def enc(obj):
-    return base64.b64encode(json.dumps(obj).encode()).decode()
-
-rows = "\n".join([
-    f"qdrant\t{enc({'HostConfig': {'PortBindings': {'6333/tcp': [{'HostPort': '6333'}], '6334/tcp': [{'HostIp': '0.0.0.0', 'HostPort': '6334'}]}}})}",
-    f"safe_app\t{enc({'HostConfig': {'PortBindings': {'8080/tcp': [{'HostIp': '127.0.0.1', 'HostPort': '8080'}]}}})}",
-    f"bad;DROP\t{enc({'HostConfig': {'PortBindings': {'9000/tcp': [{'HostIp': '::', 'HostPort': '9000'}]}}})}",
-])
-res = rewrite_rows(rows)
-assert len(res) == 1 and res[0][0] == "qdrant", res
-pb = res[0][1]["HostConfig"]["PortBindings"]
-assert pb["6333/tcp"][0]["HostIp"] == "127.0.0.1"
-assert pb["6334/tcp"][0]["HostIp"] == "127.0.0.1"
-PY
-}
-
-assert_ok "project-nomad-loopback-apps: rewrites 0.0.0.0/empty, keeps 127.0.0.1, rejects invalid names" test_loopback_rewrite
-
-# --- 3. bazzite-dx-recoll-index (image from Quadlet + workspaces.dirs) --------
+# --- 2. bazzite-dx-recoll-index (image from Quadlet + workspaces.dirs) --------
 cat >"${MOCK_BIN}/podman" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -189,7 +148,7 @@ EOF
 
 assert_ok "bazzite-dx-recoll-index: resolves Image= from mesh-recoll.container & mounts workspaces" test_recoll_index_resolution
 
-# --- 4. tmpfiles.d /var/srv +C declarative contract ---------------------------
+# --- 3. tmpfiles.d /var/srv +C declarative contract ---------------------------
 test_tmpfiles_srv_contract() {
 	local tf_tmp="${TMP}/tmpfiles"
 	mkdir -p "$tf_tmp"
@@ -206,13 +165,14 @@ test_tmpfiles_srv_contract() {
 	)"
 	chmod 644 "${tf_tmp}/audit.conf"
 	count="$(wc -l <<<"$list")"
-	[[ "$count" -ge 14 ]]
-	grep -qxF '/var/srv/visual/models' <<<"$list"
+	[[ "$count" -ge 12 ]]
+	grep -qxF '/var/srv/visual/ComfyUI' <<<"$list"
 	grep -qxF '/var/srv/audio/tts/models' <<<"$list"
-	grep -qxF '/var/srv/nomad/mysql' <<<"$list"
+	grep -qxF '/var/srv/llama/gguf' <<<"$list"
+	grep -qxF '/var/srv/redis' <<<"$list"
 }
 
-assert_ok "tmpfiles.d: declares /var/srv +C targets for nomad, visual & audio" test_tmpfiles_srv_contract
+assert_ok "tmpfiles.d: declares /var/srv +C targets for llama, redis, visual & audio" test_tmpfiles_srv_contract
 
 echo "Result: ${pass} passed, ${fail} failed."
 [[ "$fail" -eq 0 ]]

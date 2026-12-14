@@ -13,14 +13,14 @@
 # PLUG INTERFACE (what user config and benchmarks rely on):
 #   ~/.config/llama-swap/config.yaml   mounted read-only at /app/config.yaml; seeded by
 #                                      `ujust llama up`, reloaded in place by -watch-config,
-#                                      `ujust llama-restart` after replacing the file.
+#                                      `ujust llama restart` after replacing the file.
 #   ~/.config/llama-swap/catalog.json  GGUF catalog for `llama-models-fetch` (host side only).
-#   /var/srv/nomad/gguf -> /models/gguf:ro   GGUF weights.
+#   /var/srv/llama/gguf -> /models/gguf:ro   GGUF weights.
 #   /app/llama-server                  binary to use in `cmd:` entries.
 #   host http://127.0.0.1:61383/v1     stack http://llama:8080/v1
 
 [Unit]
-Description=Project NOMAD — llama-swap + llama.cpp CUDA (OpenAI-compatible local models)
+Description=llama-swap + llama.cpp CUDA (OpenAI-compatible local models)
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
@@ -37,14 +37,10 @@ Environment=LLAMA_SWAP_CONFIG=/app/config.yaml
 Entrypoint=/bin/sh
 Exec=-c "ln -sf /usr/local/bin/llama-server /app/llama-server && exec /usr/local/bin/run.sh"
 
-# `_gpu` suffix keeps the name outside the Command Center's registry. It holds the container
-# socket and treats any container named like one of its SERVICE_NAMES (admin/constants/
-# service_names.ts, e.g. `nomad_ollama`) as its own — free to stop, remove or recreate. A GPU
-# workload it manages would also lose the GPU: its Docker DeviceRequests are dropped by podman.
-ContainerName=nomad_llama_gpu
-# Stack network only: Vane and the Command Center reach it by alias. Nothing Requires= it — the
-# Command Center works offline with no AI, and 6 GB of VRAM is never spent as a side effect.
-Network=project-nomad_default.network
+ContainerName=llama_swap
+# Stack network only: Vane, Audio Studio and user-space containers reach it by alias `llama`.
+# Nothing Requires= it — 6 GB of VRAM is never spent as a side effect.
+Network=dx-stack.network
 NetworkAlias=llama
 
 # Native CDI. Three image-side gates must hold (nvidia-persistenced running, CDI spec regenerated
@@ -55,7 +51,7 @@ AddDevice=nvidia.com/gpu=all
 # into a repository, and podman resolves a file bind-mount at start time, whereas a symlink
 # inside a mounted directory would dangle in the container.
 Volume=%h/.config/llama-swap/config.yaml:/app/config.yaml:ro
-Volume=/var/srv/nomad/gguf:/models/gguf:ro
+Volume=/var/srv/llama/gguf:/models/gguf:ro
 # GGUF files are large and read-mostly; relabeling tens of GB per start is not worth it, and the
 # config lives in $HOME where a relabel would touch the user's files. Same trade as the GPU
 # workloads' device access.
@@ -63,8 +59,8 @@ SecurityLabelDisable=true
 
 # 61383 in the reserved DX range, loopback only: llama-swap has no authentication by default, and
 # tailscale0 is in firewalld's trusted zone on this image, so publishing on all interfaces would
-# put free inference on the tailnet. Stack containers use http://llama:8080; remote access goes
-# through `tailscale serve` deliberately.
+# put free inference on the tailnet. Stack containers use http://llama:8080; remote access is
+# hard-refused by dx-svc.
 PublishPort=127.0.0.1:61383:8080
 
 HealthCmd=curl -fsS http://localhost:8080/health
@@ -81,7 +77,7 @@ TimeoutStartSec=900
 # `openai` provider whose cloud catalog 404s here. Export to a file a shell sources on demand:
 #   set -a; . ~/.config/llama-swap/env.sh; set +a
 # Containers set their own env (see mesh-vane.container).
-ExecStartPost=-/bin/sh -c 'mkdir -p %h/.config/llama-swap && printf "export OPENAI_BASE_URL=http://127.0.0.1:61383/v1\nexport OPENAI_API_KEY=nomad-local\n" > %h/.config/llama-swap/env.sh'
+ExecStartPost=-/bin/sh -c 'mkdir -p %h/.config/llama-swap && printf "export OPENAI_BASE_URL=http://127.0.0.1:61383/v1\nexport OPENAI_API_KEY=llama-local\n" > %h/.config/llama-swap/env.sh'
 ExecStopPost=-/bin/rm -f %h/.config/llama-swap/env.sh
 
-# [Install] omitted on purpose (Boot Impact Policy) — opt in with `ujust llama-enable-boot`.
+# [Install] omitted on purpose (Boot Impact Policy) — opt in with `ujust llama boot on`.

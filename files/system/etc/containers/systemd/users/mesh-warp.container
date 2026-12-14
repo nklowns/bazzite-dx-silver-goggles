@@ -18,7 +18,7 @@ StartLimitBurst=5
 [Container]
 Image=docker.io/caomingjun/warp:latest@sha256:2b76b41a3d46775f6b641d1d7ed0f3e048b52052874b019b4b7cd94825805e6d
 ContainerName=mesh_warp
-Network=project-nomad_default.network
+Network=dx-stack.network
 NetworkAlias=warp
 
 Memory=256M

@@ -1,7 +1,7 @@
 # Vane (Perplexica) — AI Answering & Deep Research Engine
 #
 # Part of the Agent Mesh. Operates autonomously on the shared OCI network.
-# Connects to SearXNG (http://searxng:8080) for web queries and to nomad-llama (http://llama:8080/v1,
+# Connects to SearXNG (http://searxng:8080) for web queries and to llama-swap (http://llama:8080/v1,
 # OpenAI provider) for chat and embeddings. Neither LLM backend is a hard unit dependency.
 # Loopback publication on 127.0.0.1:61385; remote exposure via `ujust mesh remote on vane`.
 #
@@ -18,7 +18,7 @@ After=mesh-searxng.service
 [Container]
 Image=docker.io/itzcrazykns1337/vane:slim-latest@sha256:9c8c770bf439d34a6f7ef8cbe2a5d562d0700b70d94dbf757432d5f3471ebf6f
 ContainerName=mesh_vane
-Network=project-nomad_default.network
+Network=dx-stack.network
 NetworkAlias=vane
 
 # Resource bounds per Workstation & Gaming Policy
@@ -33,10 +33,10 @@ Volume=/var/srv/vane/uploads:/home/vane/uploads:Z
 Environment=PORT=3000
 Environment=DATA_DIR=/home/vane
 Environment=SEARXNG_API_URL=http://searxng:8080
-# Optional OpenAI-compatible provider: nomad-llama (llama.cpp CUDA, structured tool_calls) over the
-# stack network. Not a dependency — if nomad-llama is down, only this provider's model list is empty.
+# Optional OpenAI-compatible provider: llama-swap (llama.cpp CUDA, structured tool_calls) over the
+# stack network. Not a dependency — if llama-swap is down, only this provider's model list is empty.
 Environment=OPENAI_BASE_URL=http://llama:8080/v1
-Environment=OPENAI_API_KEY=nomad-local
+Environment=OPENAI_API_KEY=llama-local
 
 [Service]
 Restart=on-failure

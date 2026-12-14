@@ -1,0 +1,8 @@
+# Shared rootless OCI network for Silver Goggles DX services (AI Studio, Agent Mesh, llama-swap).
+#
+# NetworkName= pins the Podman network name so Quadlet does not derive a `systemd-*` prefix and
+# user-space Quadlets can join the same network cleanly.
+#
+# Lives under /etc/containers/systemd/users/ because rootless Quadlet has no /usr search path.
+[Network]
+NetworkName=dx_stack

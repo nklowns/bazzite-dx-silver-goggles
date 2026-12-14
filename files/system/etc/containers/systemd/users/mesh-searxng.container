@@ -1,7 +1,7 @@
-# SearXNG Metasearch Engine — Agent Mesh & NOMAD search provider
+# SearXNG Metasearch Engine — Agent Mesh search provider
 #
 # Part of the Agent Mesh. Operates autonomously on the shared OCI network.
-# Connects to nomad-redis for caching and publishes strictly to loopback (127.0.0.1:61387); remote exposure via `ujust mesh remote on searxng`.
+# Connects to mesh-redis for caching and publishes strictly to loopback (127.0.0.1:61387); remote exposure via `ujust mesh remote on searxng`.
 #
 # [Install] is omitted on purpose: podman-user-generator links any unit with [Install] into
 # default.target.wants/, which under user lingering starts at boot and violates the Boot Impact Policy.
@@ -11,13 +11,13 @@
 Description=SearXNG Metasearch Engine (Agent Mesh)
 StartLimitIntervalSec=300
 StartLimitBurst=5
-Wants=nomad-redis.service mesh-tor.service mesh-trawl.service
-After=nomad-redis.service mesh-tor.service mesh-trawl.service
+Wants=mesh-redis.service mesh-tor.service mesh-trawl.service
+After=mesh-redis.service mesh-tor.service mesh-trawl.service
 
 [Container]
 Image=docker.io/searxng/searxng:latest@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
 ContainerName=mesh_searxng
-Network=project-nomad_default.network
+Network=dx-stack.network
 NetworkAlias=searxng
 
 # Loopback binding per workstation security policy

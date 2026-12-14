@@ -1,0 +1,25 @@
+[Unit]
+Description=Agent Mesh — Redis (SearXNG cache & Trawl session store)
+# Rate limiting to prevent unthrottled restart thrashing on failure
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Container]
+Image=docker.io/library/redis:7-alpine@sha256:e4ee3e03ce8f75471f40937a7c6b2b0e500390b6812fcdf5cb32c01295ded446
+ContainerName=mesh_redis
+Network=dx-stack.network
+# Consumers (mesh-searxng DB 1, mesh-trawl DB 2) resolve redis://redis:6379.
+NetworkAlias=redis
+
+Volume=/var/srv/redis:/data
+
+HealthCmd=redis-cli ping
+HealthInterval=30s
+HealthTimeout=10s
+HealthRetries=3
+Notify=healthy
+
+[Service]
+Restart=on-failure
+
+# [Install] is omitted on purpose (Boot Impact Policy) — opt in with `ujust svc boot on redis`.

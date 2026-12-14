@@ -1,6 +1,6 @@
 # Recoll Local Workspace Indexer & Search API (Agent Mesh)
 #
-# Part of the Agent Mesh & Project NOMAD. Exposes Recoll WebUI / JSON API on :8080 (nomad-net)
+# Part of the Agent Mesh. Exposes Recoll WebUI / JSON API on :8080 (dx_stack)
 # and loopback port 127.0.0.1:61389.
 # Reads whitelisted paths (%h/Documents, plus dynamic paths configured via ujust dx workspace add) in read-only mode (:ro).
 #
@@ -15,7 +15,7 @@ StartLimitBurst=5
 [Container]
 Image=docker.io/ageos/recoll-webui:latest@sha256:045b0a39cfddace3336426ca87d8aa1bf59814559585439eb5684cfbf62d9b95
 ContainerName=mesh_recoll
-Network=project-nomad_default.network
+Network=dx-stack.network
 NetworkAlias=recoll
 
 # Resource bounds per Workstation & Gaming Policy

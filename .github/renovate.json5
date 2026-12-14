@@ -104,17 +104,7 @@
       commitMessagePrefix: 'chore(deps): ',
     },
     {
-      description: 'Pin MySQL to 8.0 LTS branch to prevent breaking InnoDB data migrations for Project NOMAD',
-      matchPackageNames: [
-        'docker.io/library/mysql',
-        'mysql',
-      ],
-      allowedVersions: '/^8\\.0\\./',
-      sourceUrl: 'https://github.com/mysql/mysql-server',
-      changelogUrl: 'https://dev.mysql.com/doc/relnotes/mysql/8.0/en/',
-    },
-    {
-      description: 'Pin Redis to 7.x LTS branch to prevent breaking job queue storage for Project NOMAD',
+      description: 'Pin Redis to 7.x LTS branch for Agent Mesh cache and session store',
       matchPackageNames: [
         'docker.io/library/redis',
         'redis',
@@ -124,32 +114,12 @@
       changelogUrl: 'https://github.com/redis/redis/releases',
     },
     {
-      description: 'Auto-update and batch Project NOMAD stack containers in Quadlet units (Project NOMAD is pinned to a release tag so minor/patch bumps carry release notes; mysql/redis stay on their floating 8.0/7-alpine tags)',
-      matchFileNames: [
-        'files/system/etc/containers/systemd/users/nomad-admin.container',
-        'files/system/etc/containers/systemd/users/nomad-mysql.container',
-        'files/system/etc/containers/systemd/users/nomad-redis.container',
-      ],
-      matchUpdateTypes: [
-        'digest',
-        'pinDigest',
-        'minor',
-        'patch',
-      ],
-      pinDigests: true,
-      groupName: 'Project NOMAD container digests',
-      schedule: [
-        'before 6am on monday',
-      ],
-      commitMessagePrefix: 'chore(deps-nomad): ',
-    },
-    {
       description: 'Track release-minted unified CUDA 13 images for llama-swap',
       matchPackageNames: [
         'ghcr.io/mostlygeek/llama-swap',
       ],
       matchFileNames: [
-        'files/system/etc/containers/systemd/users/nomad-llama.container',
+        'files/system/etc/containers/systemd/users/llama-swap.container',
       ],
       sourceUrl: 'https://github.com/mostlygeek/llama-swap',
       // Release tags are `v280`, Docker tags are `unified-cuda13-280`, so the
@@ -160,15 +130,16 @@
       changelogUrl: 'https://github.com/mostlygeek/llama-swap/releases',
       versioning: 'regex:^unified-cuda13-(?<major>\\d+)$',
       pinDigests: true,
-      groupName: 'Project NOMAD container digests',
+      groupName: 'llama-swap container digest',
       schedule: [
         'before 6am on monday',
       ],
-      commitMessagePrefix: 'chore(deps-nomad): ',
+      commitMessagePrefix: 'chore(deps-ai): ',
     },
     {
       description: 'Auto-update and batch Agent Mesh containers in Quadlet units (Trawl is pinned to a release tag so minor/patch bumps carry release notes; the rest stay on floating tags)',
       matchFileNames: [
+        'files/system/etc/containers/systemd/users/mesh-redis.container',
         'files/system/etc/containers/systemd/users/mesh-searxng.container',
         'files/system/etc/containers/systemd/users/mesh-vane.container',
         'files/system/etc/containers/systemd/users/mesh-tor.container',
@@ -317,15 +288,6 @@
       ],
       sourceUrl: 'https://github.com/rustdesk-org/rustdesk-server',
       changelogUrl: 'https://github.com/rustdesk-org/rustdesk-server/commits/master',
-    },
-    {
-      description: 'Links: Project NOMAD (the OCI label points at CrosstalkSolutions/project-nomad, which 404s; the repo is Crosstalk-Solutions; release tag only, rc builds excluded)',
-      matchPackageNames: [
-        'ghcr.io/crosstalk-solutions/project-nomad',
-      ],
-      allowedVersions: '/^\\d+\\.\\d+\\.\\d+$/',
-      sourceUrl: 'https://github.com/Crosstalk-Solutions/project-nomad',
-      changelogUrl: 'https://github.com/Crosstalk-Solutions/project-nomad/releases',
     },
     {
       description: 'Links: Recoll WebUI (image publishes no source label and no GitHub repo is verifiable; the Docker Hub tag history is the only auditable trail)',

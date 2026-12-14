@@ -90,7 +90,7 @@ if [[ -f "$TEMPLATE_SETTINGS" ]]; then
 elif [[ ! -f "$SEARXNG_SETTINGS" ]]; then
 	SECRET_KEY="$(openssl rand -hex 32)"
 	cat <<EOF >"$SEARXNG_SETTINGS"
-# SearXNG configuration for Agent Mesh & NOMAD
+# SearXNG configuration for Agent Mesh
 use_default_settings: true
 
 general:

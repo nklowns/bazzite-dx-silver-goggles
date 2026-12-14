@@ -35,7 +35,7 @@ ContainerName=aistudio_audio
 # Fixed hostname: the secret store derives its key from "<hostname>::<user>"
 # when /etc/machine-id is empty, so a changing hostname invalidates saved tokens.
 HostName=aistudio-audio
-Network=project-nomad_default.network
+Network=dx-stack.network
 NetworkAlias=aistudio-audio
 NetworkAlias=audio
 NetworkAlias=voicestudio

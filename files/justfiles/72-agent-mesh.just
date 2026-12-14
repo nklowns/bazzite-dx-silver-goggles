@@ -66,7 +66,7 @@ mesh ACTION="" *ARGS:
         ;;
     vane-llama-sync)
         VANE="http://127.0.0.1:61385"
-        MODELS="$(curl -sf -m 5 http://127.0.0.1:61383/v1/models)" || { echo "❌ nomad-llama não responde (ujust llama up)" >&2; exit 1; }
+        MODELS="$(curl -sf -m 5 http://127.0.0.1:61383/v1/models)" || { echo "❌ llama-swap não responde (ujust llama up)" >&2; exit 1; }
         CFG="$(curl -sf -m 5 "$VANE/api/config")" || { echo "❌ Vane não responde (ujust mesh up vane)" >&2; exit 1; }
         PID="$(jq -r '.values.modelProviders[] | select(.type=="openai") | .id' <<<"$CFG" | head -1)"
         [[ -n "$PID" ]] || { echo "❌ Vane sem provider OpenAI." >&2; exit 1; }
@@ -75,12 +75,12 @@ mesh ACTION="" *ARGS:
                 | (if $k=="embedding" then .embeddingModels else .chatModels end) | any(.key==$id)' <<<"$CFG" >/dev/null; then
                 echo "  = $kind $id"
             else
-                jq -n --arg id "$id" --arg k "$kind" '{key:$id, name:($id+" (nomad-llama)"), type:$k}' |
+                jq -n --arg id "$id" --arg k "$kind" '{key:$id, name:($id+" (llama-swap)"), type:$k}' |
                     curl -sf -m 10 -X POST "$VANE/api/providers/$PID/models" -H 'Content-Type: application/json' -d @- >/dev/null
                 echo "  + $kind $id"
             fi
         done
-        echo "✅ Vane sincronizado com o nomad-llama."
+        echo "✅ Vane sincronizado com o llama-swap."
         ;;
     canary)
         SEARXNG_URL="http://127.0.0.1:61387"

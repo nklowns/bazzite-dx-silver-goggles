@@ -14,7 +14,7 @@ export HOME="${TMP}/home"
 mkdir -p "$XDG_CONFIG_HOME" "$HOME" "${TMP}/units" "${TMP}/gguf/active" "${TMP}/gguf/retired" "${TMP}/gguf/candidate" "${TMP}/gguf/outside"
 
 # Seed synthetic Quadlets
-cat >"${TMP}/units/nomad-llama.container" <<'EOF'
+cat >"${TMP}/units/llama-swap.container" <<'EOF'
 [Container]
 Image=ghcr.io/mostlygeek/llama-swap:v274@sha256:0000000000000000000000000000000000000000000000000000000000000001
 PublishPort=127.0.0.1:61383:8080
@@ -119,10 +119,10 @@ t_gpu_tag() {
 
 assert_ok "status table renders all synthetic units" t_status_table
 assert_ok "status resolves alias 'audio' -> aistudio-audio.service" t_alias_audio
-assert_ok "nomad-llama marked local-only in status table" t_llama_local
+assert_ok "llama-swap marked local-only in status table" t_llama_local
 assert_ok "GPU tag detected from AddDevice=nvidia.com/gpu" t_gpu_tag
 
-# 2. Security: nomad-llama remote exposure must be refused
+# 2. Security: llama-swap remote exposure must be refused
 assert_fail "remote on llama is hard-refused (port 61383 has no auth)" "$DX_SVC" remote on llama
 
 # 3. Unknown service fails cleanly

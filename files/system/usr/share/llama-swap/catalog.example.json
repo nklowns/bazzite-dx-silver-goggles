@@ -1,6 +1,6 @@
 {
-  "_doc": "Example catalog for llama-models-fetch (nomad-llama optional DX). Copy to ~/.config/llama-swap/catalog.json and add your own entries; sha256 = Hugging Face LFS oid of the file. The ids here mirror the models referenced by config.example.yaml — if you add a model to one file, add it to the other, or `ujust llama-models-fetch` will fetch weights nothing loads. Entries marked `retired` are kept only so their checksums stay resolvable; fetch skips them.",
-  "_local_weights": "Weights produced locally (imatrix merges, MTP grafts) cannot be fetched by repo/file and therefore do not belong here: drop the file under /var/srv/nomad/gguf/local/<name>.gguf and reference /models/gguf/local/<name>.gguf in config.yaml. The production 4B on this host is such a file (HauhauCS MTP Q4_K_M); the fetchable UD-Q4_K_XL below is the drop-in equivalent.",
+  "_doc": "Example catalog for llama-models-fetch (llama-swap optional DX). Copy to ~/.config/llama-swap/catalog.json and add your own entries; sha256 = Hugging Face LFS oid of the file. The ids here mirror the models referenced by config.example.yaml — if you add a model to one file, add it to the other, or `ujust llama models-fetch` will fetch weights nothing loads. Entries marked `retired` are kept only so their checksums stay resolvable; fetch skips them.",
+  "_local_weights": "Weights produced locally (imatrix merges, MTP grafts) cannot be fetched by repo/file and therefore do not belong here: drop the file under /var/srv/llama/gguf/local/<name>.gguf and reference /models/gguf/local/<name>.gguf in config.yaml. The fetchable UD-Q4_K_XL below is the drop-in equivalent.",
   "models": [
     {
       "id": "qwen3.5-4b:ud-q4_k_xl",
@@ -54,7 +54,7 @@
       "sha256": "f7af6f66802f4df86eda10fe9bbcfc75c39562bed48ef6ace719a251cf1c2fdb",
       "size": 274290560,
       "status": "promoted",
-      "note": "embedding (RAG, Vane, NOMAD) — CPU, 768 dims"
+      "note": "embedding (RAG, Vane, rerank) — CPU, 768 dims"
     }
   ]
 }

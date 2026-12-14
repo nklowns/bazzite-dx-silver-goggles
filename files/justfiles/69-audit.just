@@ -216,7 +216,7 @@ audit ACTION="":
         echo
         echo "=== 2. /var/srv (Dados, Modelos & Pesos) ==="
         if [[ -d /var/srv ]]; then
-            du -sh /var/srv/* /var/srv/nomad/* 2>/dev/null | sort -hr | head -n 15 | sed 's/^/  /'
+            du -sh /var/srv/* /var/srv/llama/* 2>/dev/null | sort -hr | head -n 15 | sed 's/^/  /'
         fi
         echo
         echo "=== 3. Podman ==="

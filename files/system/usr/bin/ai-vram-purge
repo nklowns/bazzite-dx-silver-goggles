@@ -13,7 +13,7 @@ if [[ -x "$DX_SVC" ]]; then
 fi
 
 # Fallback if invoked outside an image carrying dx-svc
-for u in aistudio-visual aistudio-audio nomad-llama; do
+for u in aistudio-visual aistudio-audio llama-swap; do
 	systemctl --user stop "${u}.service" 2>/dev/null || true
 done
 echo "✅ VRAM liberada." >&2
