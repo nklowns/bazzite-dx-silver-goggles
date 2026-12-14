@@ -215,11 +215,18 @@ They are **siblings, not nested**. The Command Center resolves the host path beh
 
 GGUF pruning is **catalog-driven**, not "not in the config". `ujust svc prune --gguf` only removes weights whose `status` is `retired` in `~/.config/llama-swap/catalog.json`; `candidate`, `promoted` and anything absent from the catalog are preserved and reported separately. The MTP graft donors and rollback copies are legitimately unreferenced by `config.yaml`, so "unreferenced" was never the same thing as "has no slot".
 
-### Swap: a 16 GiB disk file behind zram
+### No disk swap on this filesystem (measured, not assumed)
 
-zram is a **speed** tier (compressed, priority 100), not capacity: when the incompressible set fills it, the next allocation is an OOM kill. `/var/swap/swapfile` is a low-priority (`Priority=10`) overflow tier that turns that cliff into "slower for a while". It is created once by `dx-swapfile-create.service` with `btrfs filesystem mkswapfile` — the file must be NOCOW and uncompressed, which a plain `fallocate` does not give you on btrfs — and activated by `var-swap-swapfile.swap` through `swap.target`.
+zram is a **speed** tier (compressed, priority 100), not capacity: when the incompressible set fills it, the next allocation is an OOM kill. The obvious fix — a swapfile on `/var` — **does not work here**, and the failure is worth recording because it is not a configuration mistake:
 
-Cost: 16 GiB of `/var`, and `/var` must not be scrubbed/balanced while swap is active (btrfs skips swapfile extents). Removing it is `systemctl disable --now var-swap-swapfile.swap && rm /var/swap/swapfile`; the unit recreates it on the next boot only if the file is absent.
+```
+BTRFS warning (device nvme0n1p6): swapfile must be on one device
+swapon: /var/swap/swapfile: swapon failed: Argumento inválido
+```
+
+`/var` lives on a btrfs filesystem spanning **two devices** (the 1.33 TiB `nvme0n1p6` plus the 500 GiB `nvme0n1p2`), and the kernel refuses swapfiles on multi-device btrfs outright. `btrfs filesystem mkswapfile` creates a correct NOCOW file; it is `swapon` that rejects it. There is no unallocated space on the disk to add a swap partition (0.13 GiB free), and the filesystem has no room to evacuate `nvme0n1p2`, so the only paths are repartitioning or swap-over-loop — both worse than accepting the OOM cliff for this host. Adding a swapfile on `/boot` is not viable either (964 MiB, ext4).
+
+Keep this in mind before reintroducing a swapfile unit: it will fail at every boot with `EINVAL`, not silently degrade.
 
 Three properties are applied declaratively at boot, none of which `tmpfiles.d` can express, so they live in `bazzite-dx-groups`:
 
