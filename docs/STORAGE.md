@@ -147,7 +147,7 @@ systemctl status var-swap-swapfile.swap dx-swapfile-create.service
 ### 4.6 Custos e limites
 
 - **8 GiB, não 16:** o allocator só entregou 8 GiB em um device neste fs; 16/12 GiB não
-  saíram em 44 tentativas somadas. Dois swapfiles de 8 GiB (um por device) chegariam a
+  saíram em 8+12 tentativas cada. Dois swapfiles de 8 GiB (um por device) chegariam a
   16 GiB, mas dobram o impacto de manutenção — não adotado.
 - **balance/scrub** pulam block groups que contêm extents do swap (o docs chama de impacto
   amplificado, "especially discouraged for root filesystem"). O efeito é limitado aos
