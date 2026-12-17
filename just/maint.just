@@ -364,6 +364,11 @@ format:
         exit 1
     fi
 
+# Proveniência de um PR de imagem: digest -> commits das engines upstream (só config do registry + GitHub)
+[group('Utility')]
+upstream-provenance PR:
+    python3 scripts/upstream-provenance.py --pr {{ PR }}
+
 # Clean Repo
 [group('Utility')]
 clean:
