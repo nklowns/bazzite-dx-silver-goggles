@@ -66,3 +66,25 @@ nem toca na GPU**. Ele imprime:
   `llama-swap: 283` no `/versions.txt` — mais uma razão para ler a proveniência pelo digest,
   não pelo NNN da tag.
 - O verificador é um script local; não há workflow de CI/comentário em PR (decisão do dono).
+
+## Primeiro uso real — update de 2026-12-17 (`unified-cuda13-284` + ComfyUI `5c48d4e`)
+
+- **llama.cpp** (`284@7849edaf…`, `a95f988b`; pai upstream aprox. `3f4c934b`, 153 commits desde o
+  282): `bench/candidate` na própria unified.
+  - 35B: **34,2 t/s @32k** (prefill 696, 5 142 MiB), **24,2 t/s @120k** (prefill 637, 5 141 MiB),
+    **T2 154/157** (idêntico ao E90 154/157). E90 tinha 42,2/26,5; a rodada pegou
+    `load average ~3` com `msedge`/`chrome`/`kwin` ativos na CPU (E80 já vê ~12% de drift
+    absoluto por contenção) — T2 igual, sem regressão de qualidade; repetir num host quieto
+    antes de tratar a queda de decode como regressão do engine.
+  - 4B: **79,4 t/s @32k** (prefill 2 301, 4 159 MiB), **T2 145/157** — igual ao baseline
+    `cand-qwen3.5-4b-t2` (145/157), ~+3% decode e −294 MiB de VRAM contra a medição anterior.
+  - A imagem `unified-cuda13-284` reporta `llama-swap: 283` no `/versions.txt` (tag mintada antes
+    do build do release v284); o hash do fork `a95f988b` já não resolve na API (force-push/GC) e
+    o script usa o upstream aproximado por data.
+- **ComfyUI v0.49.1** (`5c48d4e`): o bundle da imagem tem `comfyui_version.py = 0.49.1`, mas o
+  Quadlet monta `/var/srv/visual/ComfyUI:/root/ComfyUI` e o runtime reportou **0.46.0** em
+  `/system_stats` — o bump da imagem troca base/deps, **não** o código ComfyUI em uso enquanto o
+  source persistente não for atualizado (gate do AMS). O patch
+  `qwen3vl-4b-top-p-mask.patch` faz `git apply --check` ok na `llama.py` da 0.49.1 (hunk
+  deslocado ~+100 linhas). A imagem nova sobe e responde `/system_stats`, com o source 0.46.0
+  montado; `ujust visual down` levou SIGKILL após 10 s de SIGTERM (status 137, `reset-failed`).
