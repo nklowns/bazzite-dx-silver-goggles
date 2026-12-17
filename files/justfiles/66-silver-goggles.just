@@ -672,7 +672,7 @@ gpu-unlock ACTION="" *ARGS:
         [[ -r "$cu" ]] || cu="{{ justfile_directory() }}/../system/usr/share/silver-goggles/gpu-unlock-bench.cu"
         [[ -r "$cu" ]] || { echo "Missing $cu" >&2; exit 1; }
         command -v podman >/dev/null || { echo "podman is required" >&2; exit 1; }
-        image="${GPU_UNLOCK_BENCH_IMAGE:-docker.io/nvidia/cuda:12.8.1-devel-ubuntu24.04}"
+        image="${GPU_UNLOCK_BENCH_IMAGE:-docker.io/nvidia/cuda:13.5.1-devel-ubuntu24.04}"
         n="${1:-8192}"
         work="$(mktemp -d)"
         trap 'rm -rf "$work"' EXIT
