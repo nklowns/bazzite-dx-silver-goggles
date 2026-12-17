@@ -178,7 +178,7 @@ Every tracked image has `sourceUrl` and `changelogUrl` set per package in `.gith
 | `ujust svc [status\|up\|down\|restart\|logs\|remote\|boot\|prefetch\|offline\|prune]` | Unified data-driven controller for all Quadlets (interactive `ugum` menu when called with no args; `ujust svc down gpu` frees 100% of VRAM) |
 | `ujust llama [status\|up\|down\|restart\|unload\|models-fetch\|fit\|which\|advisor]` | Manage `llama-swap` (CUDA OpenAI API `:61383`) and GGUF weights |
 | `ujust kb [status\|up\|down\|restart\|remote\|zim-fetch\|zim-update\|zim-sync\|zim-list\|maps-fetch\|backup\|verify-e2e]` | Manage Offline Knowledge Base (Open WebUI `:61380`, Kiwix `:61381`, Martin `:61382`, OpenZIM MCP `:61388`). Architecture, readiness contract and measured boot costs: [`docs/KB-OFFLINE.md`](./docs/KB-OFFLINE.md) |
-| `ujust visual [status\|up\|down\|remote\|sync\|update\|pull-models\|animate\|purge]` | Manage AI Studio Visual (ComfyUI `:61384`) |
+| `ujust visual [status\|up\|down\|remote\|sync\|install\|versions\|pull-models\|build-sdcpp\|animate\|purge]` | Manage AI Studio Visual (ComfyUI `:61384`); contract and validation gate: [`docs/AISTUDIO-VISUAL.md`](./docs/AISTUDIO-VISUAL.md) |
 | `ujust audio [status\|up\|down\|remote\|portal\|purge\|pull-models]` | Manage AI Studio Audio (VoiceStudio `:61386`) |
 | `ujust mesh [status\|up\|down\|remote\|canary\|recoll-index\|vane-llama-sync\|cdp-matrix]` | Manage Agent Mesh (Redis, SearXNG, Vane, Recoll, Tor, I2P, Trawl, WARP, Lightpanda) |
 
@@ -188,32 +188,29 @@ Every tracked image has `sourceUrl` and `changelogUrl` set per package in `.gith
 
 ---
 
-# 🎨 Visual Studio (ComfyUI, FLUX.1 & LTX-Video)
+# 🎨 Visual Studio (ComfyUI)
 
-The **Visual Studio** runs [ComfyUI](https://github.com/comfyanonymous/ComfyUI) with rootless GPU acceleration inside the shared `dx-stack.network` on port `61384`.
-
-- **CyberRealistic V9 & SD 1.5**: Photorealistic 8K UHD avatars generated in sub-10s with DDR5 pinned cache.
-- **LivePortrait Neural Animation**: 3D mesh deformation and lip synchronization driven by audio or reference video at ~9.7 FPS on RTX 3060.
-- **Persistent SSD Environment**: All Python toolkits and custom nodes are preserved in `/var/srv/visual/site-packages-py313` on SSD, enabling sub-2s startup with **zero runtime pip installs at boot**.
+The **Visual Studio** runs [ComfyUI](https://github.com/comfyanonymous/ComfyUI) with rootless GPU acceleration inside the shared `dx-stack.network` on port `61384`. The pinned image owns the ComfyUI core and its CUDA/Python runtime; persistent storage under `/var/srv/visual` holds user data and optional extensions only. Contract, validation gate and troubleshooting: [`docs/AISTUDIO-VISUAL.md`](./docs/AISTUDIO-VISUAL.md).
 
 ### `ujust` commands (AI Studio Visual)
 
 | Command | Action |
 | :--- | :--- |
-| `ujust visual up` / `down` / `status` | Start, stop (frees 6 GB VRAM) or inspect ComfyUI (`http://127.0.0.1:61384`) |
-| `ujust visual purge` | Instant VRAM purge (unload GPU models without stopping container) |
-| `ujust visual animate <img_8k> <audio_wav>` | Animate any portrait with speech and LivePortrait neural lip sync |
-| `ujust visual boot on` / `off` | Opt-in/out of automatic boot startup via Quadlet drop-in |
-| `ujust visual sync` / `install <pkg>` | Sync declarative `requirements.txt` (plus optional `/var/srv/visual/requirements.local.txt`) or install a package into `/var/srv/visual/site-packages-py313` using `PIP_USER=true` |
+| `ujust visual up` / `down` / `status` | Start, stop or inspect ComfyUI (`http://127.0.0.1:61384`) |
+| `ujust visual purge` | Restart the container to release GPU memory/model state |
+| `ujust visual animate <image> [audio] [driving_video] [output]` | Run the animation helper from `/var/srv/visual/user-scripts` |
+| `ujust visual boot on` / `off` / `status` | Opt-in/out of automatic boot startup via Quadlet drop-in |
+| `ujust visual sync` / `install <pkg>` | Install the OS extension delta plus optional `/var/srv/visual/requirements.local.txt`, or one package, into `/var/srv/visual/site-packages-py313` |
+| `ujust visual versions` | Show the pinned image, the running ComfyUI version from `/system_stats`, and extension package versions |
 | `ujust visual container-shell` | Open interactive bash terminal inside the running container |
 | `ujust visual remote on` / `off` | Expose or unpublish ComfyUI over Tailnet with TLS (`https://…:61384`) |
 
 ### User / Project Extension Points (without modifying the OS image)
 
-- **Extra Python packages:** `/var/srv/visual/requirements.local.txt` (optional; automatically included by `ujust visual sync`, constrained by `/etc/aistudio-visual-constraints.txt` via `PIP_CONSTRAINT`/`UV_CONSTRAINT`).
+- **Persistent data:** `/var/srv/visual/ComfyUI/{models,custom_nodes,user,input}` are leaf mounts inside `/root/ComfyUI`; `/var/srv/visual/user-scripts` holds helper scripts such as `pre-start.sh` (sourced before ComfyUI starts), and `/var/srv/visual/sdcpp` holds an optional local `sd-cli` build.
+- **Extra Python packages:** `/var/srv/visual/requirements.local.txt` (optional; automatically included by `ujust visual sync`, constrained by `/etc/aistudio-visual-constraints.txt` via `PIP_CONSTRAINT`/`UV_CONSTRAINT`). Core package versions follow the pinned image; do not install core-owned packages into the persistent site-packages layer.
 - **Extra volumes, env vars, or `CLI_ARGS`:** user Quadlet drop-ins in `~/.config/containers/systemd/aistudio-visual.container.d/*.conf`.
-- **Container pre-start hook:** `/var/srv/visual/user-scripts/pre-start.sh` (sourced before ComfyUI starts).
-- **External `custom_nodes` & models:** ComfyUI's native `extra_model_paths.yaml` (or `--extra-model-paths-config` via a Quadlet drop-in).
+- **External `custom_nodes` & models:** ComfyUI's native `extra_model_paths.yaml` (or `--extra-model-paths-config`), bind-mounted via a Quadlet drop-in.
 
 ---
 
