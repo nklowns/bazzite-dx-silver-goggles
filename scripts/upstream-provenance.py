@@ -32,6 +32,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -202,6 +203,27 @@ def upstream_compare(old: str, new: str) -> dict[str, Any] | None:
     return gh_json([f"repos/ggml-org/llama.cpp/compare/{old}...{new}"])
 
 
+def latest_upstream_before(created: str) -> dict[str, str] | None:
+    """Best-effort upstream commit at the image build timestamp.
+
+    mg-llama.cpp force-pushes every 6 h, so an old fork commit can be gone from
+    the API (422) by the time we inspect the image; the upstream parent was the
+    ggml-org master tip at the build, which is the latest commit <= created.
+    """
+    if not created or created == "?":
+        return None
+    until = urllib.parse.quote(created)
+    data = gh_json([f"repos/ggml-org/llama.cpp/commits?until={until}&per_page=1"])
+    if not isinstance(data, list) or not data:
+        return None
+    c = data[0]
+    return {
+        "sha": c["sha"],
+        "date": c["commit"]["author"]["date"],
+        "msg": first_line(c["commit"]["message"]),
+    }
+
+
 def fork_delta() -> dict[str, Any] | None:
     return gh_json(["repos/mostlygeek/mg-llama.cpp/compare/ggml-org:llama.cpp:master...master"])
 
@@ -239,11 +261,44 @@ def analyze_llama_swap(old_ref: str, new_ref: str) -> None:
     # llama.cpp: resolve the mg fork commit to its upstream parent and list upstream commits.
     old_up = resolved_llama.get("old")
     new_up = resolved_llama.get("new")
+    approx = False
+    if not old_up and old_e.get("llama.cpp") not in (None, "?"):
+        old_approx = latest_upstream_before(config_created(old_cfg))
+        if old_approx:
+            old_up = {
+                "sha": old_e["llama.cpp"],
+                "date": "?",
+                "msg": "(mg fork commit indisponível — força-push/GC)",
+                "parent": old_approx["sha"],
+            }
+            print(
+                f"  ⚠ mg commit antigo {short(old_e['llama.cpp'])} não resolve mais; "
+                f"upstream aproximado por data do build antigo: {short(old_approx['sha'])} "
+                f"{old_approx['date']} {old_approx['msg']}"
+            )
+    if not new_up and new_e.get("llama.cpp") not in (None, "?"):
+        approx_up = latest_upstream_before(config_created(new_cfg))
+        if approx_up:
+            approx = True
+            new_up = {
+                "sha": new_e["llama.cpp"],
+                "date": "?",
+                "msg": "(mg fork commit indisponível — force-push/GC)",
+                "parent": approx_up["sha"],
+            }
+            print(
+                f"  ⚠ mg commit {short(new_e['llama.cpp'])} não resolve mais na API "
+                f"(force-push/GC); usando upstream aproximado por data do build: "
+                f"{short(approx_up['sha'])} {approx_up['date']} {approx_up['msg']}"
+            )
     if new_up:
-        print(
-            f"  llama.cpp fork: new pin {short(new_up['sha'])} ({new_up['msg']}, {new_up['date']}) "
-            f"→ upstream parent {short(new_up['parent'])}"
-        )
+        if approx:
+            print(f"  llama.cpp fork: new pin {short(new_up['sha'])} → upstream parent (aprox.) {short(new_up['parent'])}")
+        else:
+            print(
+                f"  llama.cpp fork: new pin {short(new_up['sha'])} ({new_up['msg']}, {new_up['date']}) "
+                f"→ upstream parent {short(new_up['parent'])}"
+            )
         if old_up:
             print(
                 f"  llama.cpp fork: old pin {short(old_up['sha'])} → upstream parent {short(old_up['parent'])}"

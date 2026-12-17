@@ -60,4 +60,9 @@ nem toca na GPU**. Ele imprime:
 - **Upstream:** ideias de pedir proveniência nas release notes/OCI labels (`mostlygeek/llama-swap`)
   e label `comfyui.version` (`YanWenKun/ComfyUI-Docker`) ficam **parked** no
   `.contrib/threads.md` (decisão do dono: sem ping agora).
+- O fork `mg-llama.cpp` é force-pushado a cada rebase; commits antigos podem sumir da API
+  (422) e o script cai num upstream aproximado pela data de build da imagem (`⚠ ... aproximado`).
+- Exemplo adicional: a imagem `unified-cuda13-284` (build 16/12 08:00Z) continha
+  `llama-swap: 283` no `/versions.txt` — mais uma razão para ler a proveniência pelo digest,
+  não pelo NNN da tag.
 - O verificador é um script local; não há workflow de CI/comentário em PR (decisão do dono).
