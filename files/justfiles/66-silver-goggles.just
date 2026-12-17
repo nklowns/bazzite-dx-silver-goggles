@@ -318,7 +318,7 @@ guacamole ACTION="":
     fi
     case "$OPT" in
     status)
-        podman ps --filter name=guacamole-desktop --format 'table {{{{.Names}}}}\t{{{{.Status}}}}\t{{{{.Ports}}}}' 2>/dev/null || true
+        podman ps --filter name=guacamole-desktop --format 'table {{ "{{" }}.Names{{ "}}" }}\t{{ "{{" }}.Status{{ "}}" }}\t{{ "{{" }}.Ports{{ "}}" }}' 2>/dev/null || true
         ;;
     up)
         if ! ss -tlnH 'src 127.0.0.1 sport = :61392' 2>/dev/null | grep -q .; then
