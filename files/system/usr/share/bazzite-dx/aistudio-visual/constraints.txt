@@ -1,5 +1,2 @@
-# Explicit ecosystem constraints not inferable from base-image Requires-Dist alone.
-# Base-image package bounds (e.g. rembg -> pillow<13) are auto-extracted at sync/preflight time.
-
-# diffusers/transformers/WanVideoWrapper need >=1.32; 2.x breaks (httpx2).
+# Explicit constraints for extension packages in the persistent site-packages layer.
 huggingface-hub>=1.32,<2

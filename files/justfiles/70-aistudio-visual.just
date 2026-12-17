@@ -1,12 +1,7 @@
 # vim: set ft=make :
-# ==============================================================================
-# GROUP: services — AI Studio Visual (ComfyUI :61384, LivePortrait)
-#
-# Common lifecycle delegates to /usr/libexec/dx-svc. Domain-specific actions
-# (Python site-packages sync, ComfyUI core update, models, LivePortrait) live here.
-# ==============================================================================
+# AI Studio Visual (ComfyUI :61384) — lifecycle and user extension helpers.
 
-# Gerenciar AI Studio Visual (ComfyUI :61384). Opções: status | up | down | restart | logs | remote | boot | prefetch | sync | pkg-sync | update | install | versions | pull-models | build-sdcpp | animate | purge | fix-perms | shell | container-shell | audio-nodes
+# Gerenciar AI Studio Visual (ComfyUI :61384). Opções: status | up | down | restart | logs | remote | boot | prefetch | sync | install | versions | pull-models | build-sdcpp | animate | purge | fix-perms | shell | container-shell | audio-nodes
 [group('services')]
 visual ACTION="" *ARGS:
     #!/usr/bin/env bash
@@ -24,7 +19,7 @@ visual ACTION="" *ARGS:
             echo
             OPT="$(ugum choose --header "AI Studio Visual (ComfyUI :61384):" \
                 "status" "up" "down" "restart" "logs" "remote" "boot" "prefetch" \
-                "sync" "pkg-sync" "update" "install" "versions" "pull-models" \
+                "sync" "install" "versions" "pull-models" \
                 "build-sdcpp" "animate" "purge" "fix-perms" "shell" \
                 "container-shell" "audio-nodes")" || exit 0
         else
@@ -71,10 +66,6 @@ visual ACTION="" *ARGS:
             MOUNT+=(-v "$CONSTRAINTS":/constraints.txt:ro)
             PIP_ARGS+=(-c /constraints.txt)
         fi
-        if [[ -f /var/srv/visual/ComfyUI/requirements.txt ]]; then
-            MOUNT+=(-v /var/srv/visual/ComfyUI/requirements.txt:/comfyui-requirements.txt:ro)
-            PIP_ARGS+=(-r /comfyui-requirements.txt)
-        fi
         if [[ -f /var/srv/visual/requirements.local.txt ]]; then
             MOUNT+=(-v /var/srv/visual/requirements.local.txt:/requirements.local.txt:ro)
             PIP_ARGS+=(-r /requirements.local.txt)
@@ -94,40 +85,6 @@ visual ACTION="" *ARGS:
             systemctl --user restart aistudio-visual.service
         fi
         echo "✅ Sincronização concluída."
-        ;;
-    pkg-sync)
-        SITE_PKG="/var/srv/visual/site-packages-py313"
-        CONSTRAINTS=/usr/share/bazzite-dx/aistudio-visual/constraints.txt
-        [[ -f "$CONSTRAINTS" ]] || CONSTRAINTS="{{ justfile_directory() }}/../system/usr/share/bazzite-dx/aistudio-visual/constraints.txt"
-        mapfile -t PKGS < <(find "${SITE_PKG}" -maxdepth 1 -name "comfy_*-*.dist-info" -printf "%f\n" | sed 's/-[0-9].*//' | sort -u)
-        if (( ${#PKGS[@]} == 0 )); then
-            echo "⚠  Nenhum pacote comfy_* encontrado em ${SITE_PKG}."
-            exit 0
-        fi
-        MOUNT=()
-        PIP_ARGS=()
-        if [[ -f "$CONSTRAINTS" ]]; then
-            MOUNT+=(-v "$CONSTRAINTS":/constraints.txt:ro)
-            PIP_ARGS+=(-c /constraints.txt)
-        fi
-        podman run --rm \
-            --security-opt label=disable \
-            -e PIP_USER=true \
-            -e PYTHONUSERBASE=/root/.local \
-            -e PIP_ROOT_USER_ACTION=ignore \
-            --volume "${SITE_PKG}:/root/.local/lib/python3.13/site-packages:Z" \
-            "${MOUNT[@]}" \
-            "$COMFY_IMAGE" \
-            python3.13 -m pip install --upgrade -q --no-warn-script-location \
-                "${PIP_ARGS[@]}" "${PKGS[@]}"
-        echo "✅ pkg-sync concluído: ${PKGS[*]}"
-        ;;
-    update)
-        podman run --rm -v /var/srv/visual/ComfyUI:/root/ComfyUI:z "$COMFY_IMAGE" \
-            bash -c "cd /root/ComfyUI && git pull --ff-only"
-        ujust visual pkg-sync
-        ujust visual sync
-        echo "✅ ComfyUI Core atualizado."
         ;;
     install)
         pkg="{{ ARGS }}"
@@ -157,16 +114,14 @@ visual ACTION="" *ARGS:
         echo "✅ Pacote(s) instalado(s): $pkg"
         ;;
     versions)
-        echo "Imagem base: $COMFY_IMAGE"
-        if [[ -d /var/srv/visual/ComfyUI/.git ]]; then
-            echo "ComfyUI instalado: $(git -C /var/srv/visual/ComfyUI describe --tags --always)"
-        fi
-        if command -v gh >/dev/null 2>&1; then
-            echo "ComfyUI upstream:  $(gh release view -R comfyanonymous/ComfyUI --json tagName -q .tagName 2>/dev/null || echo '?')"
+        echo "Imagem: $COMFY_IMAGE"
+        if systemctl --user is-active --quiet aistudio-visual.service; then
+            v="$(curl -sf -m 5 http://127.0.0.1:61384/system_stats | jq -r '.system.comfyui_version // "?"' 2>/dev/null || echo '?')"
+            echo "ComfyUI em execução: ${v:-?}"
         fi
         for p in comfy_kitchen comfy_aimdo comfyui_frontend_package huggingface_hub; do
             v="$(find /var/srv/visual/site-packages-py313 -maxdepth 1 -name "${p}-*.dist-info" -printf '%f\n' 2>/dev/null | sed -E 's|^[^-]+-([^/]+)\.dist-info|\1|' | sort -V | tail -1)"
-            echo "$p instalado: ${v:-?}"
+            [[ -n "$v" ]] && echo "$p (extensão): $v"
         done
         ;;
     pull-models)
@@ -197,8 +152,6 @@ visual ACTION="" *ARGS:
             "$img" "/root/ComfyUI/output/temp_animated_export.mp4" "$aud" "$drv"
         if [[ -f "$VISUAL_DIR/temp_animated_export.mp4" && "$OUT_FILE" != "$VISUAL_DIR/temp_animated_export.mp4" ]]; then
             mv "$VISUAL_DIR/temp_animated_export.mp4" "$OUT_FILE"
-        elif [[ -f /var/srv/visual/ComfyUI/output/temp_animated_export.mp4 ]]; then
-            cp /var/srv/visual/ComfyUI/output/temp_animated_export.mp4 "$OUT_FILE"
         fi
         echo "✅ Vídeo salvo em: $OUT_FILE"
         ;;
@@ -235,10 +188,10 @@ visual ACTION="" *ARGS:
             -v "$SDCPP_DIR:/src:z" \
             docker.io/yanwk/comfyui-boot:base-cu130-devel \
             bash -c 'set -euo pipefail; dnf install -y -q cmake make >/dev/null; cmake -S /src -B /src/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DSD_CUDA=ON -DGGML_CUDA_FA=ON && cmake --build /src/build --config Release -j"$(nproc)" --target sd-cli'
-        echo "✅ sd-cli (CUDA 13 / sm_86) compilado em $SDCPP_DIR/build/bin/sd-cli"
+        echo "✅ sd-cli compilado em $SDCPP_DIR/build/bin/sd-cli"
         ;;
     help | -h | --help)
-        echo "Uso: ujust visual <status|up|down|restart|logs|remote <on|off|status>|boot <on|off|status>|prefetch|sync|pkg-sync|update|install <pkg>|versions|pull-models|build-sdcpp|animate|purge|fix-perms|shell|container-shell|audio-nodes>"
+        echo "Uso: ujust visual <status|up|down|restart|logs|remote <on|off|status>|boot <on|off|status>|prefetch|sync|install <pkg>|versions|pull-models|build-sdcpp|animate|purge|fix-perms|shell|container-shell|audio-nodes>"
         ;;
     *)
         echo "❌ Ação desconhecida para visual: '$OPT'" >&2

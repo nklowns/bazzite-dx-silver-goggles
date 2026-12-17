@@ -1,10 +1,6 @@
-# Declarative Python delta for ComfyUI Visual Studio (Python 3.13 / cu130-slim-v2)
-# Hardware: Dell G15 5520 (NVIDIA GeForce RTX 3060 6GB VRAM + 64GB DDR5)
-# Installed to /var/srv/visual/site-packages-py313 on SSD.
-#
-# Only packages NOT already shipped by the base image or ComfyUI/requirements.txt belong here.
-# Base-image ABI caps live in constraints.txt; personal/project packages belong in
-# /var/srv/visual/requirements.local.txt (optional, unmanaged by the OS).
+# Python delta for optional AI Studio Visual extensions (not provided by the image).
+# Installed into /var/srv/visual/site-packages-py313 by `ujust visual sync`.
+# Personal/project packages belong in /var/srv/visual/requirements.local.txt.
 
 huggingface-hub>=1.32,<2
 pykalman

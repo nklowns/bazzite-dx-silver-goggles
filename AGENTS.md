@@ -69,7 +69,7 @@ This is a developer workstation — arbitrary projects spin up arbitrary dev ser
 | Kiwix Serve (`kb-kiwix`) | `61381` | `https://<tailscale-fqdn>:61381` (`ujust kb up kiwix` / `ujust kb remote on kiwix`) — Offline ZIM knowledge server (`/var/srv/kb/zim`, `--monitorLibrary`) |
 | MapLibre Martin (`kb-maps`) | `61382` | `https://<tailscale-fqdn>:61382` (`ujust kb up maps` / `ujust kb remote on maps`) — Offline PMTiles/MBTiles vector & raster tile server (`/var/srv/kb/maps`) |
 | llama-swap (llama.cpp CUDA) | `61383` | never — no authentication. Vane, Open WebUI, Audio Studio and user-space services reach it over the container network (`http://llama:8080`), not this port (`ujust llama up`) |
-| AI Studio Visual (ComfyUI) | `61384` | `https://<tailscale-fqdn>:61384` (`ujust visual up` / `ujust visual remote on`) — ComfyUI, CyberRealistic V9, SD 1.5, LTX-Video & LivePortrait Neural Facial Animation |
+| AI Studio Visual (ComfyUI) | `61384` | `https://<tailscale-fqdn>:61384` (`ujust visual up` / `ujust visual remote on`) — image-backed ComfyUI studio with persistent models, custom nodes and user data |
 | Vane (Perplexica AI Search) | `61385` | `https://<tailscale-fqdn>:61385` (`ujust mesh up vane` / `ujust mesh remote on vane`) — AI-powered answering engine with local LLM & SearXNG integration |
 | VoiceStudio DAW & API | `61386` | `https://<tailscale-fqdn>:61386` (`ujust audio up` / `ujust audio remote on`) — VoiceStudio (TTS, ASR, Demucs stems, dubbing, audiobooks, OpenAI `/v1/audio/*` endpoints, RTX 3060 CUDA + 64GB DDR5 offload). Tailnet-only exposure. App auth is a deployment choice: the Quadlet ships without `OMNIVOICE_API_KEY` (requests trusted, the ACL is the boundary), and a drop-in that sets it — plus `OMNIVOICE_ALLOWED_ORIGINS` for the browser session exchange behind `tailscale serve` — gates the API while leaving `/health` and the UI shell open. Measured matrix: `docs/AISTUDIO-AUDIO.md` |
 | SearXNG Metasearch | `61387` | `https://<tailscale-fqdn>:61387` (`ujust mesh up searxng` / `ujust mesh remote on searxng`) — privacy-respecting metasearch provider with JSON API |
@@ -232,11 +232,10 @@ ostree performs a three-way merge on `/etc` at deployment time, so a local chang
 The AI Studio stack follows a **Single Unified Mode** architecture based on **Rootless Podman Quadlets** and persistent SSD storage:
 
 - **AI Studio Visual (`aistudio-visual.container`, Port :61384)**:
-  - Backed by ComfyUI, CyberRealistic V9, SD 1.5, and LivePortrait Neural Facial Animation.
-  - Accelerated via NVIDIA CUDA on RTX 3060 Laptop GPU.
-  - **Zero Boot-Time Pip Installs**: All Python packages live permanently on SSD in `/var/srv/visual/site-packages-py313` (managed via native `PIP_USER=true` + `/etc/aistudio-visual-constraints.txt` for `PIP_CONSTRAINT`/`UV_CONSTRAINT`) and mount into `PYTHONPATH`. Starts in **< 2 seconds**.
-  - **User / Project Extension Surface**: Keep the OS image generic; layer personal/project customization via `/var/srv/visual/requirements.local.txt` (optional, read by `ujust visual sync`), Quadlet drop-ins (`~/.config/containers/systemd/aistudio-visual.container.d/*.conf`), `/var/srv/visual/user-scripts/pre-start.sh`, and ComfyUI's `extra_model_paths.yaml`.
-  - Recipes: `70-aistudio-visual.just` (`ujust visual [status|up|down|restart|logs|remote|boot|prefetch|sync|update|pull-models|animate|purge]`) and `65-dx-services.just` (`ujust svc ...`).
+  - Image-backed ComfyUI on NVIDIA CUDA; the pinned image owns the ComfyUI core and its runtime dependencies.
+  - Persistent `/var/srv/visual` holds user data and extensions only: `ComfyUI/{models,custom_nodes,user,input}`, `requirements.local.txt` -> `site-packages-py313`, `user-scripts`, and `sdcpp`.
+  - **Extension surface**: `requirements.local.txt` (read by `ujust visual sync`), Quadlet drop-ins (`~/.config/containers/systemd/aistudio-visual.container.d/*.conf`), `user-scripts/`, and ComfyUI `extra_model_paths.yaml`. Customization layers add data/extensions without replacing the image core.
+  - Recipes: `70-aistudio-visual.just` (`ujust visual [status|up|down|restart|logs|remote|boot|prefetch|sync|install|versions|pull-models|build-sdcpp|animate|purge|fix-perms]`) and `65-dx-services.just` (`ujust svc ...`).
 
 - **AI Studio Audio (`aistudio-audio.container`, Port :61386)**:
   - Backed by VoiceStudio (TTS, ASR, Demucs stems, dubbing, audiobooks & OpenAI `/v1/audio/*` endpoints).

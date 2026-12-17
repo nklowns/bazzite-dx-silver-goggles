@@ -44,7 +44,7 @@ nem toca na GPU**. Ele imprime:
 |---|---|
 | **wrapper-only** (hashes das engines iguais) | `just check` + smoke; merge rápido |
 | **llama.cpp mudou** | `bench-perf`/`bench-serve` 4B/35B @32k/120k + T2 contra a linha E90; revisar commits upstream e o fork delta (vigiar `#34308`/`#34202`); só então promover o digest |
-| **ComfyUI mudou** | smoke do AMS (1 workflow/imagem + VRAM) + conferir `comfyui/patches`; após o pull, validar `/default-comfyui-bundle/ComfyUI/comfyui_version.py` |
+| **ComfyUI mudou** | smoke de workflow/imagem + VRAM + conferir patches da camada de customização; após o pull, validar `comfyui_version.py` do bundle/runtime |
 | **whisper/sd/ik/audio da unified** | informar; gate só se adotados (E95b) |
 
 ## Decisões (2026-12-17)
@@ -81,10 +81,6 @@ nem toca na GPU**. Ele imprime:
   - A imagem `unified-cuda13-284` reporta `llama-swap: 283` no `/versions.txt` (tag mintada antes
     do build do release v284); o hash do fork `a95f988b` já não resolve na API (force-push/GC) e
     o script usa o upstream aproximado por data.
-- **ComfyUI v0.49.1** (`5c48d4e`): o bundle da imagem tem `comfyui_version.py = 0.49.1`, mas o
-  Quadlet monta `/var/srv/visual/ComfyUI:/root/ComfyUI` e o runtime reportou **0.46.0** em
-  `/system_stats` — o bump da imagem troca base/deps, **não** o código ComfyUI em uso enquanto o
-  source persistente não for atualizado (gate do AMS). O patch
-  `qwen3vl-4b-top-p-mask.patch` faz `git apply --check` ok na `llama.py` da 0.49.1 (hunk
-  deslocado ~+100 linhas). A imagem nova sobe e responde `/system_stats`, com o source 0.46.0
-  montado; `ujust visual down` levou SIGKILL após 10 s de SIGTERM (status 137, `reset-failed`).
+- **ComfyUI v0.49.1** (`5c48d4e`): bundle da imagem em `/root/ComfyUI` (o core é da imagem;
+  os volumes persistentes guardam apenas dados e extensões); `/system_stats` OK e o patch
+  `qwen3vl-4b-top-p-mask.patch` aplica na `llama.py` da 0.49.1 (hunk deslocado ~+100 linhas).
