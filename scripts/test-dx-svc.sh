@@ -188,6 +188,31 @@ assert_ok "prune dry-run classifies retired vs candidate vs outside-catalog" t_p
 assert_ok "prune --apply --gguf refuses to classify without a catalog" t_prune_no_catalog
 assert_ok "prune --apply --gguf removes only catalog-retired weights" t_prune_apply_catalog
 
+t_prune_multitag_force() {
+	local mockdir="${TMP}/mock-bin" log="${TMP}/rmi.log" udir="${TMP}/units-multitag"
+	mkdir -p "$mockdir" "$udir"
+	cat >"${udir}/sample.container" <<'EOF'
+[Container]
+Image=docker.io/example/orphan:old@sha256:0000000000000000000000000000000000000000000000000000000000000005
+EOF
+	cat >"${mockdir}/podman" <<'EOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+ps | image) exit 0 ;;
+images) echo "imgdeadbeef|docker.io/example/orphan|old|1GiB" ;;
+rmi)
+	printf '%s\n' "$*" >>"${MOCK_RMI_LOG:?}"
+	[[ "${2:-}" == "-f" ]] || { echo 'Error: image has multiple tags' >&2; exit 125; }
+	;;
+esac
+exit 0
+EOF
+	chmod +x "${mockdir}/podman"
+	DX_SVC_UNIT_DIR="$udir" PATH="${mockdir}:$PATH" MOCK_RMI_LOG="$log" "$DX_SVC" prune --apply >/dev/null 2>&1 || return 1
+	grep -q '^rmi -f imgdeadbeef$' "$log"
+}
+assert_ok "prune --apply force-removes an orphan image carrying multiple tags" t_prune_multitag_force
+
 # 6. Offline fast-fail on missing image
 assert_fail "up --offline fails fast when image is not cached" "$DX_SVC" up audio --offline
 
