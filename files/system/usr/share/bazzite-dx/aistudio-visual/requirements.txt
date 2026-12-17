@@ -1,6 +1,6 @@
 # Python delta for optional AI Studio Visual extensions (not provided by the image).
+# Core package versions are owned by the pinned image; do not pin them here.
 # Installed into /var/srv/visual/site-packages-py313 by `ujust visual sync`.
 # Personal/project packages belong in /var/srv/visual/requirements.local.txt.
 
-huggingface-hub>=1.32,<2
 pykalman

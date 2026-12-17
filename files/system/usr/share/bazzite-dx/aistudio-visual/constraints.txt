@@ -1,2 +1,2 @@
 # Explicit constraints for extension packages in the persistent site-packages layer.
-huggingface-hub>=1.32,<2
+# Core package versions follow the pinned image.

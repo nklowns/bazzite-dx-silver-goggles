@@ -27,11 +27,11 @@ fast_check() {
 		--env PYTHONPATH=/root/.local/lib/python3.13/site-packages \
 		--env PYTHONUSERBASE=/root/.local \
 		--volume "${SITE_PKG}:/root/.local/lib/python3.13/site-packages:Z" \
-		--workdir /root/ComfyUI \
+		--workdir /default-comfyui-bundle/ComfyUI \
 		"${IMAGE}" \
 		python3.13 -c "
 import sys, importlib
-sys.path.insert(0, '/root/ComfyUI')
+sys.path.insert(0, '/default-comfyui-bundle/ComfyUI')
 modules = ['comfy.utils', 'comfy.storage', 'comfy.model_management']
 for m in modules:
     try:
