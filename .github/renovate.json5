@@ -228,13 +228,13 @@
       commitMessagePrefix: 'chore(deps-remote): ',
     },
     {
-      description: 'ComfyUI base image: track digest of the pinned tag only (cu130-slim-v2, py3.13 matches the persistent site-packages-py313); tag/CUDA/Python moves are manual',
+      description: 'ComfyUI base image: track digest of the pinned tag only (cu134-slim, py3.13 matches the persistent site-packages-py313); tag/CUDA/Python moves are manual',
       matchPackageNames: [
         'docker.io/yanwk/comfyui-boot',
       ],
       sourceUrl: 'https://github.com/YanWenKun/ComfyUI-Docker',
       changelogUrl: 'https://github.com/YanWenKun/ComfyUI-Docker/releases',
-      allowedVersions: '/^cu130-slim-v2$/',
+      allowedVersions: '/^cu134-slim$/',
     },
     // Source + changelog links for every tracked image.
     //
