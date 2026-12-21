@@ -5,7 +5,7 @@ mora em outro projeto:
 
 | imagem | o que o repo do wrapper mostra | onde está o changelog real |
 |---|---|---|
-| `docker.io/yanwk/comfyui-boot:cu130-slim-v2` | commits que só atualizam `.github/current_comfyui_release.txt` (`v0.48.0 → v0.49.0`) | `Comfy-Org/ComfyUI` releases |
+| `docker.io/yanwk/comfyui-boot` (`cu*-slim*`) | commits que só atualizam `.github/current_comfyui_release.txt` (`v0.48.0 → v0.49.0`) | `Comfy-Org/ComfyUI` releases |
 | `ghcr.io/mostlygeek/llama-swap:unified-cuda13-NNN` | release notes do wrapper Go (`llama-swap`), sem engines | commits das engines gravados no **config da imagem** e no upstream `ggml-org/llama.cpp` / `whisper.cpp` / `stable-diffusion.cpp` / `ik_llama.cpp` / `audio.cpp` |
 
 Exemplos reais (2026-12-17):
