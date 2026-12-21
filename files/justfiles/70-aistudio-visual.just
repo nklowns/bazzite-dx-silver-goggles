@@ -1,7 +1,7 @@
 # vim: set ft=make :
 # AI Studio Visual (ComfyUI :61384) — lifecycle and user extension helpers.
 
-# Gerenciar AI Studio Visual (ComfyUI :61384). Opções: status | up | down | restart | logs | remote | boot | prefetch | sync | install | versions | pull-models | build-sdcpp | animate | purge | fix-perms | shell | container-shell | audio-nodes
+# Gerenciar AI Studio Visual (ComfyUI :61384). Opções: status | up | down | restart | logs | remote | boot | prefetch | sync | install | versions | pull-models | build-sdcpp | purge | fix-perms | shell | container-shell | audio-nodes
 [group('services')]
 visual ACTION="" *ARGS:
     #!/usr/bin/env bash
@@ -20,7 +20,7 @@ visual ACTION="" *ARGS:
             OPT="$(ugum choose --header "AI Studio Visual (ComfyUI :61384):" \
                 "status" "up" "down" "restart" "logs" "remote" "boot" "prefetch" \
                 "sync" "install" "versions" "pull-models" \
-                "build-sdcpp" "animate" "purge" "fix-perms" "shell" \
+                "build-sdcpp" "purge" "fix-perms" "shell" \
                 "container-shell" "audio-nodes")" || exit 0
         else
             OPT="status"
@@ -140,21 +140,6 @@ visual ACTION="" *ARGS:
         download_file "https://huggingface.co/ByteDance/SDXL-Lightning/resolve/main/sdxl_lightning_4step.safetensors" "$MODELS_DIR/checkpoints/sdxl_lightning_4step.safetensors"
         echo "✅ Modelos sincronizados em $MODELS_DIR."
         ;;
-    animate)
-        set -- {{ ARGS }}
-        img="${1:-}"; aud="${2:-}"; drv="${3:-}"; out="${4:-}"
-        [[ -n "$img" ]] || { echo "Uso: ujust visual animate <image> [audio] [driving_video] [output]" >&2; exit 2; }
-        VISUAL_DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}/AI_Studio"
-        mkdir -p "$VISUAL_DIR"
-        OUT_FILE="${out:-$VISUAL_DIR/Avatar_Animado_$(date +%s).mp4}"
-        systemctl --user is-active --quiet aistudio-visual.service || "$DX_SVC" up visual
-        podman exec aistudio_visual python3.13 /root/user-scripts/animate_avatar.py \
-            "$img" "/root/ComfyUI/output/temp_animated_export.mp4" "$aud" "$drv"
-        if [[ -f "$VISUAL_DIR/temp_animated_export.mp4" && "$OUT_FILE" != "$VISUAL_DIR/temp_animated_export.mp4" ]]; then
-            mv "$VISUAL_DIR/temp_animated_export.mp4" "$OUT_FILE"
-        fi
-        echo "✅ Vídeo salvo em: $OUT_FILE"
-        ;;
     shell)
         echo "Namespace rootless do podman (/var/srv/visual). Saia com 'exit'."
         podman unshare bash
@@ -191,7 +176,7 @@ visual ACTION="" *ARGS:
         echo "✅ sd-cli compilado em $SDCPP_DIR/build/bin/sd-cli"
         ;;
     help | -h | --help)
-        echo "Uso: ujust visual <status|up|down|restart|logs|remote <on|off|status>|boot <on|off|status>|prefetch|sync|install <pkg>|versions|pull-models|build-sdcpp|animate|purge|fix-perms|shell|container-shell|audio-nodes>"
+        echo "Uso: ujust visual <status|up|down|restart|logs|remote <on|off|status>|boot <on|off|status>|prefetch|sync|install <pkg>|versions|pull-models|build-sdcpp|purge|fix-perms|shell|container-shell|audio-nodes>"
         ;;
     *)
         echo "❌ Ação desconhecida para visual: '$OPT'" >&2

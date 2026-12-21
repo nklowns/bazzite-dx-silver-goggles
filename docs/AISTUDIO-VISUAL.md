@@ -95,7 +95,6 @@ Python extensions:
 | `versions` | Show the pinned image, the running ComfyUI version from `/system_stats`, and extension packages |
 | `pull-models` | Download the small starter model set into the persistent models tree |
 | `build-sdcpp` | Build local `sd-cli` into `/var/srv/visual/sdcpp` |
-| `animate` | Run the animation helper from `/root/user-scripts` |
 | `shell`, `container-shell` | Rootless storage namespace or shell inside the running container |
 | `audio-nodes` | Clone the optional audio custom nodes and install their Python dependencies |
 | `fix-perms` | Restore ownership under `/var/srv/visual` |
