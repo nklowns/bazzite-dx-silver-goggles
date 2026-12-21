@@ -236,7 +236,7 @@ The AI Studio stack follows a **Single Unified Mode** architecture based on **Ro
   - Persistent `/var/srv/visual` holds user data and extensions only: `ComfyUI/{models,custom_nodes,user,input}`, `requirements.local.txt` -> `site-packages-py313`, `user-scripts`, and `sdcpp`.
   - **Extension surface**: `requirements.local.txt` (read by `ujust visual sync`), Quadlet drop-ins (`~/.config/containers/systemd/aistudio-visual.container.d/*.conf`), `user-scripts/`, and ComfyUI `extra_model_paths.yaml`. Customization layers add data/extensions without replacing the image core.
   - **Contract and runbook**: `docs/AISTUDIO-VISUAL.md`.
-  - Recipes: `70-aistudio-visual.just` (`ujust visual [status|up|down|restart|logs|remote|boot|prefetch|sync|install|versions|pull-models|build-sdcpp|animate|purge|fix-perms]`) and `65-dx-services.just` (`ujust svc ...`).
+  - Recipes: `70-aistudio-visual.just` (`ujust visual [status|up|down|restart|logs|remote|boot|prefetch|sync|install|versions|pull-models|build-sdcpp|purge|fix-perms]`) and `65-dx-services.just` (`ujust svc ...`).
 
 - **AI Studio Audio (`aistudio-audio.container`, Port :61386)**:
   - Backed by VoiceStudio (TTS, ASR, Demucs stems, dubbing, audiobooks & OpenAI `/v1/audio/*` endpoints).

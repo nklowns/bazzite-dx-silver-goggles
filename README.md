@@ -178,7 +178,7 @@ Every tracked image has `sourceUrl` and `changelogUrl` set per package in `.gith
 | `ujust svc [status\|up\|down\|restart\|logs\|remote\|boot\|prefetch\|offline\|prune]` | Unified data-driven controller for all Quadlets (interactive `ugum` menu when called with no args; `ujust svc down gpu` frees 100% of VRAM) |
 | `ujust llama [status\|up\|down\|restart\|unload\|models-fetch\|fit\|which\|advisor]` | Manage `llama-swap` (CUDA OpenAI API `:61383`) and GGUF weights |
 | `ujust kb [status\|up\|down\|restart\|remote\|zim-fetch\|zim-update\|zim-sync\|zim-list\|maps-fetch\|backup\|verify-e2e]` | Manage Offline Knowledge Base (Open WebUI `:61380`, Kiwix `:61381`, Martin `:61382`, OpenZIM MCP `:61388`). Architecture, readiness contract and measured boot costs: [`docs/KB-OFFLINE.md`](./docs/KB-OFFLINE.md) |
-| `ujust visual [status\|up\|down\|remote\|sync\|install\|versions\|pull-models\|build-sdcpp\|animate\|purge]` | Manage AI Studio Visual (ComfyUI `:61384`); contract and validation gate: [`docs/AISTUDIO-VISUAL.md`](./docs/AISTUDIO-VISUAL.md) |
+| `ujust visual [status\|up\|down\|remote\|sync\|install\|versions\|pull-models\|build-sdcpp\|purge]` | Manage AI Studio Visual (ComfyUI `:61384`); contract and validation gate: [`docs/AISTUDIO-VISUAL.md`](./docs/AISTUDIO-VISUAL.md) |
 | `ujust audio [status\|up\|down\|remote\|portal\|purge\|pull-models]` | Manage AI Studio Audio (VoiceStudio `:61386`) |
 | `ujust mesh [status\|up\|down\|remote\|canary\|recoll-index\|vane-llama-sync\|cdp-matrix]` | Manage Agent Mesh (Redis, SearXNG, Vane, Recoll, Tor, I2P, Trawl, WARP, Lightpanda) |
 
@@ -198,7 +198,6 @@ The **Visual Studio** runs [ComfyUI](https://github.com/comfyanonymous/ComfyUI) 
 | :--- | :--- |
 | `ujust visual up` / `down` / `status` | Start, stop or inspect ComfyUI (`http://127.0.0.1:61384`) |
 | `ujust visual purge` | Restart the container to release GPU memory/model state |
-| `ujust visual animate <image> [audio] [driving_video] [output]` | Run the animation helper from `/var/srv/visual/user-scripts` |
 | `ujust visual boot on` / `off` / `status` | Opt-in/out of automatic boot startup via Quadlet drop-in |
 | `ujust visual sync` / `install <pkg>` | Install the OS extension delta plus optional `/var/srv/visual/requirements.local.txt`, or one package, into `/var/srv/visual/site-packages-py313` |
 | `ujust visual versions` | Show the pinned image, the running ComfyUI version from `/system_stats`, and extension package versions |
