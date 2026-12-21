@@ -13,7 +13,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=docker.io/purplei2p/i2pd:latest@sha256:d7fd52d8adab97a561884d8ce743a4bc03e9abcb41d9c356a52eddaed612483c
+Image=docker.io/purplei2p/i2pd:latest@sha256:5e591a29f45b7141192be108bcf33c3acc423eff7a8ae56464c0d3b5b690c67d
 ContainerName=mesh_i2pd
 Network=dx-stack.network
 NetworkAlias=i2pd
