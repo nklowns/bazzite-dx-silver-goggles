@@ -23,7 +23,49 @@
 #
 # A file counts as present only if its size and sha256 match the catalog. Downloads resume
 # (aria2c if installed, otherwise curl -C -). Undo: rm the file under $GGUF_ROOT/<repo>/.
+#
+# CLI contract (sysexits.h): -h/--help and --version exit 0 without reading the
+# catalog; missing option values exit 64.
 set -euo pipefail
+
+if [[ -n "${BZ_DX_CLI_LIB:-}" ]]; then
+	CLI_LIB="${BZ_DX_CLI_LIB}"
+else
+	script_dir="$(cd -P -- "$(dirname -- "$0")" && pwd -P)"
+	CLI_LIB="${script_dir}/../libexec/bazzite-dx-cli"
+fi
+if [[ ! -r "$CLI_LIB" ]]; then
+	echo "llama-models-fetch: CLI helper not found (expected /usr/libexec/bazzite-dx-cli)" >&2
+	exit 69
+fi
+# shellcheck source=/dev/null
+source "$CLI_LIB"
+
+usage() {
+	cat <<'EOF'
+usage: llama-models-fetch
+       llama-models-fetch <id> [<id>...]
+       llama-models-fetch --verify [ids...]
+       llama-models-fetch --path <id>
+       llama-models-fetch --list
+       llama-models-fetch -h | --help
+       llama-models-fetch --version
+
+Catalog lookup: $LLAMA_MODELS_CATALOG, ~/.config/llama-swap/catalog.json,
+/usr/share/llama-swap/catalog.example.json.
+EOF
+}
+
+case "${1:-}" in
+-h | --help)
+	usage
+	exit 0
+	;;
+--version)
+	dx_cli_version llama-models-fetch
+	exit 0
+	;;
+esac
 
 GGUF_ROOT="${GGUF_ROOT:-/var/srv/llama/gguf}"
 if [[ -n "${LLAMA_MODELS_CATALOG:-}" ]]; then
@@ -42,7 +84,11 @@ entry() { jq -r --arg id "$1" '.models[] | select(.id==$id) | "\(.repo) \(.file)
 
 case "${1:-}" in
 --path)
-	read -r repo file _ _ < <(entry "${2:?id}") || true
+	[[ $# -ge 2 && -n "$2" ]] || {
+		usage >&2
+		dx_cli_usage_error llama-models-fetch "--path requires an id"
+	}
+	read -r repo file _ _ < <(entry "$2") || true
 	[[ -n "${repo:-}" ]] || {
 		echo "unknown id: $2 (catalog: $CATALOG)" >&2
 		exit 1

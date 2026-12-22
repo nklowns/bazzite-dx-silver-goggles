@@ -3,7 +3,53 @@
 # lightpanda: Host overlay wrapper for Lightpanda Headless Browser (:9225)
 # Lifecycle (up/down/status) delegates to /usr/libexec/dx-svc.
 # ==============================================================================
+# CLI contract (sysexits.h): -h/--help and --version are answered without
+# starting podman or the browser; -- stops wrapper options for the delegate.
 set -euo pipefail
+
+if [[ -n "${BZ_DX_CLI_LIB:-}" ]]; then
+	CLI_LIB="${BZ_DX_CLI_LIB}"
+else
+	script_dir="$(cd -P -- "$(dirname -- "$0")" && pwd -P)"
+	CLI_LIB="${script_dir}/../libexec/bazzite-dx-cli"
+fi
+if [[ ! -r "$CLI_LIB" ]]; then
+	echo "lightpanda: CLI helper not found (expected /usr/libexec/bazzite-dx-cli)" >&2
+	exit 69
+fi
+# shellcheck source=/dev/null
+source "$CLI_LIB"
+
+usage() {
+	cat <<'EOF'
+usage: lightpanda [up|down|status|restart|logs|serve] [args...]
+       lightpanda [fetch|dump ...] [args...]
+       lightpanda -h | --help
+       lightpanda --version
+
+Lifecycle verbs delegate to dx-svc; other commands run the Lightpanda browser
+CLI (Homebrew binary when present, otherwise the pinned container). Use --
+before browser flags starting with - if needed.
+EOF
+}
+
+case "${1:-}" in
+-h | --help)
+	usage
+	exit 0
+	;;
+--version)
+	dx_cli_version lightpanda
+	exit 0
+	;;
+--)
+	shift
+	[[ $# -gt 0 ]] || {
+		usage >&2
+		dx_cli_usage_error lightpanda "missing command after --"
+	}
+	;;
+esac
 
 export LIGHTPANDA_DISABLE_TELEMETRY=true
 

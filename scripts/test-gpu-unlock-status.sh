@@ -29,6 +29,11 @@ done
 
 printf '%s\n' 'ro quiet gpu_unlock.targets=0000:01:00.0 firmware_class.path=/etc/gpu-unlock/fw' >"$tmp/cmdline"
 printf '%s\n' 'ro quiet quiet' >"$tmp/cmdline-empty"
+cat >"$tmp/build-info" <<'EOF'
+IMAGE_VERSION=45.20261223.20261223
+IMAGE_REVISION=0123456789abcdef0123456789abcdef01234567
+IMAGE_CREATED=2026-12-23T15:00:00Z
+EOF
 
 cat >"${mock_bin}/lsmod" <<'EOF'
 #!/usr/bin/env bash
@@ -90,6 +95,7 @@ run_status() {
 	[[ -n "$sarg" ]] && sargs=("$sarg")
 	local rc=0
 	out="$(env PATH="${mock_bin}:${PATH}" \
+		BZ_DX_BUILD_INFO="$tmp/build-info" \
 		GPU_UNLOCK_CMDLINE="$cmdline" \
 		GPU_UNLOCK_MODULES_DIR="$tmp/modules" \
 		GPU_UNLOCK_FW_ROOT="$tmp/fw" \
@@ -125,12 +131,15 @@ echo "Running hermetic gpu-unlock-status tests..."
 expect "not configured exits 0" 0 "not configured" "$tmp/cmdline-empty" ""
 expect "healthy host exits 0" 0 "VERDICT: OK" "$tmp/cmdline" ""
 expect "healthy host still prints the mokutil section" 0 "key:         enrolled" "$tmp/cmdline" ""
-expect "module missing exits 1" 1 "NOT loaded" "$tmp/cmdline" "" MOCK_NO_MODULE=1
-expect "no unlock line this boot exits 1" 1 "NO 'gpu_unlock: unlocked' line" "$tmp/cmdline" "" MOCK_NO_UNLOCK=1
-expect "initramfs-etc untracked exits 1" 1 "NOT tracked" "$tmp/cmdline" "" MOCK_NO_TRACK=1
-expect "key not enrolled exits 1" 1 "NOT enrolled" "$tmp/cmdline" "" MOCK_NO_KEY=1
+expect "module missing exits 65" 65 "NOT loaded" "$tmp/cmdline" "" MOCK_NO_MODULE=1
+expect "no unlock line this boot exits 65" 65 "NO 'gpu_unlock: unlocked' line" "$tmp/cmdline" "" MOCK_NO_UNLOCK=1
+expect "initramfs-etc untracked exits 65" 65 "NOT tracked" "$tmp/cmdline" "" MOCK_NO_TRACK=1
+expect "key not enrolled exits 65" 65 "NOT enrolled" "$tmp/cmdline" "" MOCK_NO_KEY=1
 expect "--check healthy exits 0" 0 "gpu-unlock: active" "$tmp/cmdline" "--check"
-expect "--check broken exits 1" 1 "configured but NOT active" "$tmp/cmdline" "--check" MOCK_NO_MODULE=1
+expect "--check broken exits 65" 65 "configured but NOT active" "$tmp/cmdline" "--check" MOCK_NO_MODULE=1
+expect "--help exits 0" 0 "usage: gpu-unlock-status" "$tmp/cmdline" "--help"
+expect "--version prints metadata" 0 "gpu-unlock-status 0123456 2026-12-23" "$tmp/cmdline" "--version"
+expect "unknown option exits 64" 64 "usage: gpu-unlock-status" "$tmp/cmdline" "--bogus"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 ((fail == 0)) || exit 1

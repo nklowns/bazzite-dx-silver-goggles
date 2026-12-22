@@ -10,7 +10,23 @@
 #   - START, NOT ENABLE by default (lingering is enabled on this host).
 #   - Never exposes local-only unauthenticated endpoints (llama-swap :61383, kb-openzim-mcp :61388) over Tailscale.
 #   - Never runs `podman system prune -a`; prune is strictly allowlisted to Quadlet repos.
+#
+# CLI contract (sysexits.h): -h/--help and --version exit 0 without touching
+# systemd; invalid usage/flags exit 64.
 set -euo pipefail
+
+if [[ -n "${BZ_DX_CLI_LIB:-}" ]]; then
+	CLI_LIB="${BZ_DX_CLI_LIB}"
+else
+	script_dir="$(cd -P -- "$(dirname -- "$0")" && pwd -P)"
+	CLI_LIB="${script_dir}/../libexec/bazzite-dx-cli"
+fi
+if [[ ! -r "$CLI_LIB" ]]; then
+	echo "dx-svc: CLI helper not found (expected /usr/libexec/bazzite-dx-cli)" >&2
+	exit 69
+fi
+# shellcheck source=/dev/null
+source "$CLI_LIB"
 
 UNIT_DIR="${DX_SVC_UNIT_DIR:-/etc/containers/systemd/users}"
 SERVE_BIN="${DX_SVC_SERVE_BIN:-/usr/libexec/bazzite-dx-serve}"
@@ -26,6 +42,8 @@ fi
 usage() {
 	cat <<-EOF
 		Uso: dx-svc <ação> [alvo] [opções]
+		       dx-svc -h | --help
+		       dx-svc --version
 
 		Ações:
 		  status [alvo]                  Status real (systemd + 127.0.0.1 + tailnet + cache offline)
@@ -41,8 +59,14 @@ usage() {
 
 		Grupos aceitos como alvo: all, gpu, mesh, kb, aistudio
 		Apelidos: visual, audio, llama, redis, searxng, vane, recoll, tor, i2p, trawl, warp, lightpanda, kb-chat, kiwix, maps, openzim-mcp
+
+		Exit: 0 ok/help/version; 64 usage error; 69 missing CLI helper.
 	EOF
-	exit 2
+}
+
+usage_error() {
+	usage >&2
+	dx_cli_usage_error dx-svc "$1"
 }
 
 is_tty() {
@@ -183,7 +207,7 @@ unit_boot_state() {
 # 100.x.y.z / [fd7a:...] never trigger a false positive when the container is stopped.
 port_listening_loopback() {
 	local port="$1"
-	ss -tlnH "src 127.0.0.1 sport = :${port}" 2>/dev/null | grep -q .
+	[[ -n "$(ss -tlnH "src 127.0.0.1 sport = :${port}" 2>/dev/null || true)" ]]
 }
 
 image_cached() {
@@ -479,7 +503,7 @@ cmd_up() {
 		case "$arg" in
 		--swap) swap=true ;;
 		--offline) force_offline=true ;;
-		-*) echo "❌ Flag desconhecida: $arg" >&2; exit 2 ;;
+		-*) usage_error "unknown flag: $arg" ;;
 		*) target="$arg" ;;
 		esac
 	done
@@ -578,8 +602,7 @@ cmd_remote() {
 	case "$action" in
 	on | off | status) ;;
 	*)
-		echo "Uso: dx-svc remote <on|off|status> [serviço]" >&2
-		exit 2
+		usage_error "remote <on|off|status> [serviço]"
 		;;
 	esac
 
@@ -631,8 +654,7 @@ cmd_boot() {
 	case "$action" in
 	on | off | status) ;;
 	*)
-		echo "Uso: dx-svc boot <on|off|status> [serviço]" >&2
-		exit 2
+		usage_error "boot <on|off|status> [serviço]"
 		;;
 	esac
 
@@ -741,8 +763,7 @@ cmd_offline() {
 		echo "🌐 Modo offline desativado."
 		;;
 	*)
-		echo "Uso: dx-svc offline [on|off|status]" >&2
-		exit 2
+		usage_error "offline [on|off|status]"
 		;;
 	esac
 }
@@ -755,8 +776,7 @@ cmd_prune() {
 		--gguf) apply_gguf=true ;;
 		dry-run | --dry-run) ;;
 		*)
-			echo "Uso: dx-svc prune [dry-run|--apply] [--gguf]" >&2
-			exit 2
+			usage_error "prune [dry-run|--apply] [--gguf]"
 			;;
 		esac
 	done
@@ -1003,7 +1023,8 @@ cmd_menu() {
 	if ! is_tty || ! has_ugum; then
 		cmd_status
 		echo
-		usage
+		usage >&2
+		exit 64
 	fi
 	local action
 	action="$(ugum choose --header "DX Services — escolha uma ação:" \
@@ -1057,9 +1078,13 @@ boot) cmd_boot "$@" ;;
 prefetch) cmd_prefetch "$@" ;;
 offline) cmd_offline "$@" ;;
 prune) cmd_prune "$@" ;;
--h | --help | help) usage ;;
-*)
-	echo "❌ Ação desconhecida: '$ACTION'" >&2
+-h | --help | help)
 	usage
+	exit 0
 	;;
+--version)
+	dx_cli_version dx-svc
+	exit 0
+	;;
+*) usage_error "ação desconhecida: '$ACTION'" ;;
 esac

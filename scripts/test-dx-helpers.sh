@@ -115,6 +115,30 @@ assert_ok "bazzite-dx-serve: ensure fails when tailscale stopped" test_serve_ens
 assert_ok "bazzite-dx-serve: ensure publishes absent port" test_serve_ensure_publishes
 assert_ok "bazzite-dx-serve: ensure warns without clobbering misplaced listener" test_serve_ensure_misplaced_does_not_overwrite
 
+cat >"${TMP}/build-info" <<'EOF'
+IMAGE_VERSION=45.20261223.20261223
+IMAGE_REVISION=0123456789abcdef0123456789abcdef01234567
+IMAGE_CREATED=2026-12-23T15:00:00Z
+EOF
+test_serve_help() {
+	local out
+	out="$("$SERVE_BIN" --help)"
+	grep -q '^usage: bazzite-dx-serve' <<<"$out"
+}
+test_serve_version() {
+	local out
+	out="$(BZ_DX_BUILD_INFO="${TMP}/build-info" "$SERVE_BIN" --version)"
+	grep -qx 'bazzite-dx-serve 0123456 2026-12-23' <<<"$out"
+}
+test_serve_unknown() {
+	local rc=0
+	"$SERVE_BIN" --bogus >/dev/null 2>&1 || rc=$?
+	[[ "$rc" -eq 64 ]]
+}
+assert_ok "bazzite-dx-serve: --help exits 0" test_serve_help
+assert_ok "bazzite-dx-serve: --version prints metadata" test_serve_version
+assert_ok "bazzite-dx-serve: unknown command exits 64" test_serve_unknown
+
 # --- 2. bazzite-dx-recoll-index (image from Quadlet + workspaces.dirs) --------
 cat >"${MOCK_BIN}/podman" <<'EOF'
 #!/usr/bin/env bash

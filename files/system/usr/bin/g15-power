@@ -22,7 +22,24 @@
 # "Changing power management limit is not supported". The supported lever is
 # the power profile, and setting it needs no root: tuned-ppd serves the
 # property and polkit lets the local session set it (same path as g15-boost).
+#
+# CLI contract (sysexits.h): -h/--help and --version print to stdout and exit
+# 0 without touching sysfs, D-Bus or systemd. Unknown actions/options are
+# EX_USAGE (64).
 set -uo pipefail
+
+if [[ -n "${BZ_DX_CLI_LIB:-}" ]]; then
+	CLI_LIB="${BZ_DX_CLI_LIB}"
+else
+	script_dir="$(cd -P -- "$(dirname -- "$0")" && pwd -P)"
+	CLI_LIB="${script_dir}/../libexec/bazzite-dx-cli"
+fi
+if [[ ! -r "$CLI_LIB" ]]; then
+	echo "g15-power: CLI helper not found (expected /usr/libexec/bazzite-dx-cli)" >&2
+	exit 69
+fi
+# shellcheck source=/dev/null
+source "$CLI_LIB"
 
 SYSFS="${G15_POWER_SYSFS:-/sys/class/platform-profile}"
 PP0="${SYSFS}/platform-profile-0"
@@ -97,7 +114,7 @@ describe() {
 cmd_status() {
 	if [[ ! -r "$PP1/profile" ]]; then
 		echo "No platform-profile-1 at ${PP1}; this tool is for the Dell G15." >&2
-		return 2
+		return "$DX_EX_UNAVAILABLE"
 	fi
 	describe
 	if compgen -G "$LEASES_DIR/*.json" >/dev/null; then
@@ -114,7 +131,7 @@ cmd_status() {
 		return 0
 	fi
 	echo "verdict:    CAPPED — run 'g15-power restore' (or hold the guard: 'ujust g15-power hold')"
-	return 1
+	return "$DX_EX_DATAERR"
 }
 
 cmd_check() {
@@ -134,7 +151,7 @@ cmd_check() {
 	else
 		printf 'Cause: the profile is not quiet/cool, so this is not the thermal-mode path; inspect nvidia-smi -q -d POWER.\n'
 	fi
-	return 1
+	return "$DX_EX_DATAERR"
 }
 
 cmd_restore() {
@@ -142,7 +159,7 @@ cmd_restore() {
 	before="$(limit_w)" || before="unavailable"
 	if ! ppd_set performance; then
 		echo "Could not set net.hadess.PowerProfiles ActiveProfile=performance (is tuned-ppd running?)." >&2
-		return 1
+		return "$DX_EX_UNAVAILABLE"
 	fi
 	# The EC applies the thermal mode asynchronously; measured 1-3 s.
 	after="$before"
@@ -152,7 +169,10 @@ cmd_restore() {
 		healthy && break
 	done
 	printf 'profile=%s, limit %s W -> %s W\n' "$(profile1)" "$before" "$after"
-	healthy
+	if healthy; then
+		return 0
+	fi
+	return "$DX_EX_DATAERR"
 }
 
 # Hold the profile for the duration of a benchmark window: any quiet/cool (or a
@@ -214,20 +234,20 @@ cmd_hold() {
 	local name="${1:-${USER:-$(id -un)}}" note="${2:-}" comm since
 	[[ "$name" =~ ^[A-Za-z0-9._@-]+$ ]] || {
 		echo "invalid holder name: $name" >&2
-		return 2
+		return "$DX_EX_USAGE"
 	}
 	# The note lands in a JSON file a benchmark may read; keep it to characters
 	# that cannot break the document.
 	note="$(printf '%s' "$note" | tr -cd 'A-Za-z0-9 ._+:/,-')"
 	comm="$(ps -o comm= -p "$PPID" 2>/dev/null | tr -d ' ')"
 	since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-	mkdir -p "$LEASES_DIR" || return 1
+	mkdir -p "$LEASES_DIR" || return "$DX_EX_UNAVAILABLE"
 	printf '{"owner":"%s","pid":%s,"comm":"%s","since":"%s","note":"%s"}\n' \
 		"$name" "$PPID" "${comm:-unknown}" "$since" "$note" >"$LEASES_DIR/$name.json"
 	if ! "$SYSTEMCTL" --user start g15-power-hold.service; then
 		rm -f "$LEASES_DIR/$name.json"
 		echo "could not start g15-power-hold.service" >&2
-		return 1
+		return "$DX_EX_UNAVAILABLE"
 	fi
 	echo "hold: $name (leases: $(holders_list))"
 }
@@ -249,11 +269,11 @@ cmd_release() {
 	if [[ -z "$name" ]]; then
 		echo "held by: $(holders_list)" >&2
 		echo "release <name> to drop only yours, or --force to stop all" >&2
-		return 1
+		return "$DX_EX_USAGE"
 	fi
 	if [[ ! -e "$LEASES_DIR/$name.json" ]]; then
 		echo "no lease for '$name'; held by: $(holders_list)" >&2
-		return 1
+		return "$DX_EX_NOINPUT"
 	fi
 	rm -f "$LEASES_DIR/$name.json"
 	if compgen -G "$LEASES_DIR/*.json" >/dev/null; then
@@ -266,18 +286,27 @@ cmd_release() {
 }
 
 usage() {
-	cat >&2 <<'EOF'
-usage: g15-power [status|check|restore|guard]
+	cat <<'EOF'
+usage: g15-power [status|check|restore|guard|hold|release] [args...]
+       g15-power -h | --help
+       g15-power --version
 
-  status   show PPD profile, platform profiles and the enforced limit (exit 1 when capped)
-  check    one-line bench gate: exit 0 at >= 110 W, exit 1 with the cause when capped
+  status   show PPD profile, platform profiles and the enforced limit (65 when capped)
+  check    one-line bench gate: exit 0 at >= 110 W, 65 with the cause when capped
   restore  set the PPD profile back to performance and wait for the limit to recover
   guard    hold performance in the foreground (poll every 1 s, log every restore)
   hold [name] [note]  take a named hold (JSON lease under $STATE_DIR/leases) and start the guard
   release [name]   drop only your hold; the guard stops when none remain
   release --force  stop the guard and clear every hold (stale-lease cleanup)
+
+Exit (sysexits): 0 ok/help/version; 64 usage error; 65 capped verdict;
+66 unknown lease; 69 unsupported host or guard unavailable.
 EOF
-	exit 64
+}
+
+usage_error() {
+	usage >&2
+	dx_cli_usage_error g15-power "$1"
 }
 
 case "${1:-status}" in
@@ -287,6 +316,13 @@ restore) cmd_restore ;;
 guard) cmd_guard ;;
 hold) cmd_hold "${2:-}" "${3:-}" ;;
 release) cmd_release "${2:-}" ;;
--h | --help | help) usage ;;
-*) usage ;;
+-h | --help | help)
+	usage
+	exit 0
+	;;
+--version)
+	dx_cli_version g15-power
+	exit 0
+	;;
+*) usage_error "unknown action: $1 (see --help)" ;;
 esac

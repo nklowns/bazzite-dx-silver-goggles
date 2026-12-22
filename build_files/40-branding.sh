@@ -36,6 +36,17 @@ EOF
 	mv "$temp_info" "$IDENTITY_MANIFEST"
 }
 
+PublishBuildMetadata() {
+	local dir="/usr/share/ublue-os/silver-goggles"
+	mkdir -p "$dir"
+	cat >"$dir/build-info" <<EOF
+IMAGE_VERSION=${IMAGE_VERSION:-dev}
+IMAGE_REVISION=${IMAGE_REVISION:-unknown}
+IMAGE_CREATED=${IMAGE_CREATED:-unknown}
+EOF
+	chmod 644 "$dir/build-info"
+}
+
 ApplyKdeBranding() {
 	if [[ "$IMAGE_NAME" =~ "gnome" ]] || [[ ! -f "$KDE_BRANDING_PATH" ]]; then
 		return 0
@@ -114,6 +125,7 @@ RegisterBazaarBlocklist() {
 # --- Execution ---
 echo "::group::🚀 [dx-flavor] Orchestrating Image Identity..."
 PublishSystemMetadata
+PublishBuildMetadata
 ApplyKdeBranding
 EnforceDisplayManagerPolicy
 ApplyWorkstationLifecyclePolicy
@@ -121,7 +133,6 @@ SanitizeKdeInteractiveConfig
 OptimizeApplicationVisibility
 RegisterBazaarBlocklist
 echo "::endgroup::"
-
 
 # os-release properties, previously declared inline in the recipe.
 #

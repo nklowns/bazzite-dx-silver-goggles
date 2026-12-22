@@ -106,7 +106,7 @@ pelos dois workflows.
 ## Runbook
 
 ```bash
-ujust gpu-unlock status        # exit 0 = ativo; 1 = configurado e quebrado
+ujust gpu-unlock status        # exit 0 = ativo; 65 = configurado e quebrado (sysexits)
 ujust gpu-unlock bench         # verificação funcional (puxa ~3 GB na 1ª vez)
 ujust gpu-unlock setup         # firmware + kargs + initramfs-etc (cold boot depois)
 ujust gpu-unlock remove        # desfaz kargs e overlay

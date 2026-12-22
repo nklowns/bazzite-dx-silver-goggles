@@ -32,6 +32,7 @@ readonly AUDIT_REGISTRY=(
 	"file|/usr/lib/modprobe.d/v4l2loopback.conf|Policy: V4L2Loopback Multi-Camera Pool|Error"
 	"file|/usr/libexec/bazzite-dx-groups|Asset: DX Groups Orchestrator|Error"
 	"file|/usr/libexec/bazzite-dx-serve|Asset: Tailscale Serve Helper|Error"
+	"file|/usr/libexec/bazzite-dx-cli|Asset: CLI Contract Helpers|Error"
 	"file|/usr/libexec/bazzite-dx-sunshine-apps|Asset: Sunshine Multi-Monitor Apps Helper|Error"
 	"file|/usr/libexec/bazzite-dx-virt-lib|Asset: Virt Shared Library|Error"
 	"file|/usr/lib/systemd/system/bazzite-dx-groups.service|Asset: DX Groups Service|Error"

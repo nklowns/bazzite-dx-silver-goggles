@@ -184,8 +184,8 @@ limite não o desfaz.
 deixa a sessão local trocá-lo, igual ao `g15-boost`. A imagem passa a trazer:
 
 ```bash
-ujust g15-power status     # limite, perfis e veredito (exit 1 se capado)
-ujust g15-power check      # gate de benchmark: exit 0 em >= 110 W, exit 1 com a causa
+ujust g15-power status     # limite, perfis e veredito (exit 65 se capado)
+ujust g15-power check      # gate de benchmark: exit 0 em >= 110 W, 65 com a causa (sysexits)
 ujust g15-power restore    # volta o PPD para performance e espera o limite subir
 ujust g15-power hold bench "planner+fetch" # lease JSON por dono na janela
 ujust g15-power release bench  # remove só o seu lease; a unit para quando não sobra nenhum

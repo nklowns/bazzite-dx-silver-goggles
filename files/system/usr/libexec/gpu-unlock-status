@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Report the state of the optional gpu_unlock (FP16/BF16 tensor-core rate).
 #
-# Exit codes:
-#   0  not configured (opt-in) or configured and active on this boot
-#   1  configured but not active for the running kernel/boot
-#   2  usage error
+# Exit codes (sysexits.h):
+#   0   not configured (opt-in) or configured and active on this boot (also -h/--help/--version)
+#   64  usage error
+#   65  configured but not active for the running kernel/boot
 #
 # Why every probe is guarded: `mokutil --test-key` exits 1 when the key IS
 # enrolled (undefined by its man page), `grep -c` exits 1 with no match, and
@@ -17,13 +17,50 @@
 # hermetically with mocked commands instead of the real host.
 set -euo pipefail
 
+if [[ -n "${BZ_DX_CLI_LIB:-}" ]]; then
+	CLI_LIB="${BZ_DX_CLI_LIB}"
+else
+	script_dir="$(cd -P -- "$(dirname -- "$0")" && pwd -P)"
+	CLI_LIB="${script_dir}/../libexec/bazzite-dx-cli"
+fi
+if [[ ! -r "$CLI_LIB" ]]; then
+	echo "gpu-unlock-status: CLI helper not found (expected /usr/libexec/bazzite-dx-cli)" >&2
+	exit 69
+fi
+# shellcheck source=/dev/null
+source "$CLI_LIB"
+
+usage() {
+	cat <<'EOF'
+usage: gpu-unlock-status [--check]
+       gpu-unlock-status -h | --help
+       gpu-unlock-status --version
+
+  (no args)   full status report; exit 0 active/not configured, 65 configured but inactive
+  --check     one-line-ish gate: exit 0 active/not configured, 65 configured but inactive
+  -h, --help  show this help and exit without probing the host
+  --version   print version and exit without probing the host
+EOF
+}
+
 mode=normal
 case "${1:-}" in
-"") ;;
---check) mode=check ;;
+"")
+	;;
+--check)
+	mode=check
+	;;
+-h | --help)
+	usage
+	exit 0
+	;;
+--version)
+	dx_cli_version gpu-unlock-status
+	exit 0
+	;;
 *)
-	echo "usage: gpu-unlock-status [--check]" >&2
-	exit 2
+	usage >&2
+	dx_cli_usage_error gpu-unlock-status "unknown option: $1 (see --help)"
 	;;
 esac
 
@@ -49,7 +86,7 @@ fw_have=0
 [[ -n "$fw_dir" ]] && fw_have=$(find "$fw_dir" -mindepth 1 -maxdepth 1 -type f 2>/dev/null | wc -l || true)
 fw_want=0
 [[ -r "$MANIFEST" ]] && fw_want=$(grep -c '[^[:space:]]' "$MANIFEST" 2>/dev/null || true)
-tracked=$(rpm-ostree status 2>/dev/null | grep -m1 'InitramfsEtc' | sed 's/^ *//' || true)
+tracked=$(rpm-ostree status 2>/dev/null | awk '/InitramfsEtc/ { sub(/^ */, ""); print; exit }' || true)
 unlocked=$(journalctl -k -b --no-pager 2>/dev/null | grep -c 'gpu_unlock: unlocked' || true)
 unlocked=${unlocked:-0}
 
@@ -120,7 +157,7 @@ if [[ "$mode" == check ]]; then
 	if ((fail)); then
 		printf '%s\n' "${status[@]}" | grep -E 'NOT |MISSING|INCOMPLETE|NO ' || true
 		echo "gpu-unlock: configured but NOT active (run: ujust gpu-unlock status)"
-		exit 1
+		exit "$DX_EX_DATAERR"
 	fi
 	echo "gpu-unlock: active"
 	exit 0
@@ -129,7 +166,7 @@ fi
 printf '%s\n' "${status[@]}"
 if ((fail)); then
 	echo "VERDICT: FAIL - configured, but the unlock is not active on this boot."
-	exit 1
+	exit "$DX_EX_DATAERR"
 fi
 echo "VERDICT: OK - unlock active on this boot."
 exit 0

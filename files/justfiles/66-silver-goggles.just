@@ -563,7 +563,7 @@ g15-power ACTION="" *ARGS:
     #!/usr/bin/env bash
     set -uo pipefail
     BIN=/usr/bin/g15-power
-    [[ -x "$BIN" ]] || { echo "g15-power not installed (image update pending)." >&2; exit 1; }
+    [[ -x "$BIN" ]] || { echo "g15-power not installed (image update pending)." >&2; exit 69; }
     # shellcheck disable=SC2086
     set -- {{ ARGS }}
     case "{{ ACTION }}" in
@@ -575,7 +575,7 @@ g15-power ACTION="" *ARGS:
         fi
         ;;
     hold | release) "$BIN" "{{ ACTION }}" "$@" ;;
-    *) echo "Uso: ujust g15-power <status|check|restore|hold [nome]|release [nome|--force]>" >&2; exit 2 ;;
+    *) echo "Uso: ujust g15-power <status|check|restore|hold [nome]|release [nome|--force]>" >&2; exit 64 ;;
     esac
 
 # Toggle laptop's built-in keyboard (enable/disable/toggle/status)

@@ -69,7 +69,7 @@ dx ACTION="" *ARGS:
         gp_rc=$?
         if [[ "$gp_rc" -eq 0 ]]; then
             printf '  [ OK ] %s\n' "$gp_out"
-        elif [[ "$gp_rc" -eq 2 ]]; then
+        elif [[ "$gp_rc" -eq 69 ]]; then
             printf '  [SKIP] %s\n' "$gp_out"
         else
             printf '%s\n' "$gp_out" | sed 's/^/  /'

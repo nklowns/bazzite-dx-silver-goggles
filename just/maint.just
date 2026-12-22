@@ -136,6 +136,9 @@ check:
     bash scripts/test-dx-helpers.sh || rc=1
     bash scripts/test-gpu-unlock-status.sh || rc=1
     bash scripts/test-g15-power.sh || rc=1
+    bash scripts/test-g15-boost.sh || rc=1
+    bash scripts/test-ai-vram-purge.sh || rc=1
+    bash scripts/test-cli-entrypoints.sh || rc=1
     bash scripts/test-quadlet-ports.sh || rc=1
     bash scripts/test-check-quadlet-integrity.sh || rc=1
     bash scripts/test-check-image-layer.sh || rc=1

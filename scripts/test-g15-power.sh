@@ -25,6 +25,11 @@ printf 'performance\n' >"$sysfs1/profile"
 printf 'performance\n' >"$tmp/ppd"
 printf '115.00\n' >"$tmp/limit"
 printf 'throughput-performance-bazzite\n' >"$tmp/tuned"
+cat >"$tmp/build-info" <<'EOF'
+IMAGE_VERSION=45.20261223.20261223
+IMAGE_REVISION=0123456789abcdef0123456789abcdef01234567
+IMAGE_CREATED=2026-12-23T15:00:00Z
+EOF
 
 cat >"${mock_bin}/nvidia-smi" <<'EOF'
 #!/usr/bin/env bash
@@ -82,6 +87,7 @@ run_g15() {
 	[[ -n "${arg2:-}" ]] && args+=("$arg2")
 	[[ -n "${arg3:-}" ]] && args+=("$arg3")
 	out="$(env PATH="${mock_bin}:${PATH}" \
+		BZ_DX_BUILD_INFO="$tmp/build-info" \
 		G15_POWER_SYSFS="$tmp/sysfs" \
 		G15_POWER_INTERVAL=0.1 \
 		G15_POWER_MAX_ITERATIONS="${MOCK_MAX_ITER:-0}" \
@@ -151,9 +157,9 @@ printf 'quiet\n' >"$sysfs1/profile"
 printf 'power-saver\n' >"$tmp/ppd"
 printf '45.00\n' >"$tmp/limit"
 printf 'powersave-bazzite\n' >"$tmp/tuned"
-expect "status capped exits 1" 1 "CAPPED" status
-expect "check capped names the thermal path" 1 "thermal profile quiet/cool" check
-expect "check capped points at restore" 1 "g15-power restore" check
+expect "status capped exits 65" 65 "CAPPED" status
+expect "check capped names the thermal path" 65 "thermal profile quiet/cool" check
+expect "check capped points at restore" 65 "g15-power restore" check
 
 reset_state
 printf 'quiet\n' >"$sysfs1/profile"
@@ -218,7 +224,7 @@ fi
 
 reset_state
 printf '[N/A]\n' >"$tmp/limit"
-expect "unreadable limit is not healthy" 1 "CAPPED" status
+expect "unreadable limit is not healthy" 65 "CAPPED" status
 
 # Held leases: release must drop only the caller's hold, and the unit must
 # stop only when the last lease is gone. This is the fix for the incident where
@@ -247,7 +253,8 @@ if grep -q -- '--user stop' "$tmp/systemctl.log"; then
 else
 	pass_test "release of one hold does not stop the unit"
 fi
-expect "release without a name refuses" 1 "held by: other" release
+expect "release without a name refuses" 64 "held by: other" release
+expect "release unknown lease exits 66" 66 "no lease for 'ghost'" release ghost
 expect "release the last stops the unit" 0 "no holders left" release other
 if grep -q -- '--user stop' "$tmp/systemctl.log"; then
 	pass_test "last release stops the unit"
@@ -255,6 +262,26 @@ else
 	fail_test "last release stops the unit"
 fi
 expect "release --force clears everything" 0 "released all" release --force
+
+# CLI contract: help/version are side-effect free and exit 0; usage errors use
+# sysexits before touching sysfs, D-Bus or systemd.
+reset_state
+: >"$tmp/systemctl.log"
+expect "help exits 0" 0 "usage: g15-power" --help
+expect "-h exits 0" 0 "usage: g15-power" -h
+expect "version prints image revision and date" 0 "g15-power 0123456 2026-12-23" --version
+expect "unknown action exits 64" 64 "unknown action" --bogus
+if [[ ! -s "$tmp/systemctl.log" ]] && [[ "$(cat "$tmp/ppd")" == performance ]] && [[ "$(cat "$tmp/limit")" == "115.00" ]]; then
+	pass_test "help/version/usage errors do not touch state or systemd"
+else
+	fail_test "help/version/usage errors touched state or systemd"
+fi
+
+# Unsupported host: no platform-profile-1 exits EX_UNAVAILABLE (69).
+reset_state
+rm -f "$sysfs1/profile"
+expect "status without platform-profile-1 exits 69" 69 "No platform-profile-1" status
+printf 'performance\n' >"$sysfs1/profile"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 ((fail == 0)) || exit 1

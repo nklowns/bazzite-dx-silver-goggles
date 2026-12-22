@@ -115,17 +115,17 @@ t_alias_audio() {
 t_llama_local() {
 	local out
 	out="$("$DX_SVC" status)"
-	grep "llama" <<<"$out" | grep -q "local-only"
+	grep "llama" <<<"$out" | grep "local-only" >/dev/null
 }
 t_openzim_local() {
 	local out
 	out="$("$DX_SVC" status)"
-	grep "openzim-mcp" <<<"$out" | grep -q "local-only"
+	grep "openzim-mcp" <<<"$out" | grep "local-only" >/dev/null
 }
 t_gpu_tag() {
 	local out
 	out="$("$DX_SVC" status)"
-	grep "audio" <<<"$out" | grep -q "GPU"
+	grep "audio" <<<"$out" | grep "GPU" >/dev/null
 }
 
 assert_ok "status table renders all synthetic units" t_status_table
@@ -133,6 +133,30 @@ assert_ok "status resolves alias 'audio' -> aistudio-audio.service" t_alias_audi
 assert_ok "llama-swap marked local-only in status table" t_llama_local
 assert_ok "kb-openzim-mcp marked local-only in status table" t_openzim_local
 assert_ok "GPU tag detected from AddDevice=nvidia.com/gpu" t_gpu_tag
+
+cat >"${TMP}/build-info" <<'EOF'
+IMAGE_VERSION=45.20261223.20261223
+IMAGE_REVISION=0123456789abcdef0123456789abcdef01234567
+IMAGE_CREATED=2026-12-23T15:00:00Z
+EOF
+t_help() {
+	local out
+	out="$("$DX_SVC" --help)"
+	grep -q '^Uso: dx-svc' <<<"$out"
+}
+t_version() {
+	local out
+	out="$(BZ_DX_BUILD_INFO="${TMP}/build-info" "$DX_SVC" --version)"
+	grep -qx 'dx-svc 0123456 2026-12-23' <<<"$out"
+}
+t_unknown() {
+	local rc=0
+	"$DX_SVC" --bogus >/dev/null 2>&1 || rc=$?
+	[[ "$rc" -eq 64 ]]
+}
+assert_ok "dx-svc --help exits 0 and prints usage" t_help
+assert_ok "dx-svc --version prints metadata" t_version
+assert_ok "dx-svc unknown action exits 64" t_unknown
 
 # 2. Security: unauthenticated local-only endpoints must be refused remote exposure
 assert_fail "remote on llama is hard-refused (port 61383 has no auth)" "$DX_SVC" remote on llama

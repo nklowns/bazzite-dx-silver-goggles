@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Shared CLI contract helpers for Silver Goggles entry scripts.
+# Source this file; do not execute directly. Sourcing has no side effects.
+#
+# Contract (standard CLI / sysexits.h):
+#   -h/--help and --version print to stdout, exit 0, and touch nothing.
+#   usage errors exit 64 (EX_USAGE); a missing host dependency exits 69
+#   (EX_UNAVAILABLE) with the exact fix. Passthrough wrappers stop option
+#   parsing at -- and return the child's exit status unchanged.
+
+# Exit codes (sysexits.h). Sourced scripts reuse these constants, so ShellCheck
+# cannot see their use when linting this file alone.
+# shellcheck disable=SC2034
+DX_EX_OK=0
+DX_EX_USAGE=64
+DX_EX_DATAERR=65
+DX_EX_NOINPUT=66
+DX_EX_UNAVAILABLE=69
+DX_EX_SOFTWARE=70
+DX_EX_TEMPFAIL=75
+DX_EX_PROTOCOL=76
+DX_EX_NOPERM=77
+DX_EX_CONFIG=78
+
+# dx_cli_version <name>
+# Print "<name> <short-sha> <YYYY-MM-DD>" using build metadata written at image
+# build time; when run from a repository checkout, fall back to its git HEAD.
+dx_cli_version() {
+	local name="${1:?name required}" info sha="" date="" dir
+	info="${BZ_DX_BUILD_INFO:-/usr/share/ublue-os/silver-goggles/build-info}"
+	if [[ -r "$info" ]]; then
+		sha="$(sed -n 's/^IMAGE_REVISION=//p' "$info" | head -n 1 | tr -d "\"'")"
+		date="$(sed -n 's/^IMAGE_CREATED=//p' "$info" | head -n 1 | tr -d "\"'")"
+	fi
+	if [[ ! "$sha" =~ ^[0-9a-fA-F]{7,}$ ]] || [[ ! "$date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(T.*)?$ ]]; then
+		dir="$(cd -P -- "$(dirname -- "${BASH_SOURCE[1]:-${BASH_SOURCE[0]}}")" && pwd -P)"
+		sha="$(git -C "$dir" rev-parse --short HEAD 2>/dev/null || true)"
+		date="$(git -C "$dir" log -1 --format=%cs 2>/dev/null || true)"
+	fi
+	[[ "$sha" =~ ^[0-9a-fA-F]{7,}$ ]] || sha="unknown"
+	[[ "$sha" == "unknown" ]] || sha="${sha:0:7}"
+	date="${date%%T*}"
+	[[ "$date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || date="unknown"
+	printf '%s %s %s\n' "$name" "$sha" "$date"
+}
+
+# dx_cli_usage_error <label> <message>
+dx_cli_usage_error() {
+	printf '%s: %s\n' "$1" "$2" >&2
+	exit "$DX_EX_USAGE"
+}
+
+# dx_cli_require <binary> <label> <fix>
+# Fail closed with EX_UNAVAILABLE and the exact fix command.
+dx_cli_require() {
+	local binary="$1" label="$2" fix="$3"
+	if ! command -v "$binary" >/dev/null 2>&1; then
+		printf '%s: missing host dependency %s. Fix: %s\n' "$label" "$binary" "$fix" >&2
+		exit "$DX_EX_UNAVAILABLE"
+	fi
+}

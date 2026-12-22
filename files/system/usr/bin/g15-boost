@@ -19,17 +19,81 @@
 #
 # No root needed: tuned-ppd serves net.hadess.PowerProfiles and polkit lets the active session
 # set ActiveProfile, exactly as the KDE power widget does.
+#
+# CLI contract (sysexits.h): -h/--help and --version short-circuit before any
+# busctl, profile or purge call. Options stop at the first non-option or at
+# `--`; the wrapped command's exit status is returned unchanged. A bad wrapper
+# option or missing command is EX_USAGE (64).
 set -uo pipefail
+
+if [[ -n "${BZ_DX_CLI_LIB:-}" ]]; then
+	CLI_LIB="${BZ_DX_CLI_LIB}"
+else
+	script_dir="$(cd -P -- "$(dirname -- "$0")" && pwd -P)"
+	CLI_LIB="${script_dir}/../libexec/bazzite-dx-cli"
+fi
+if [[ ! -r "$CLI_LIB" ]]; then
+	echo "g15-boost: CLI helper not found (expected /usr/libexec/bazzite-dx-cli)" >&2
+	exit 69
+fi
+# shellcheck source=/dev/null
+source "$CLI_LIB"
+
+usage() {
+	cat <<'EOF'
+usage: g15-boost [--] <command> [args...]
+       g15-boost -h | --help
+       g15-boost --version
+
+Run <command> with the chassis in the performance power profile (115 W), restoring
+the previous profile when the command exits.
+
+  Steam launch option:  g15-boost %command%
+  Override profile:     G15_BOOST_PROFILE=balanced-performance g15-boost ...
+  Disable profile hold: G15_BOOST_GUARD=0 g15-boost ...
+  -h, --help            show this help and exit without touching profile or services
+  --version             print version and exit without touching profile or services
+  --                    end option parsing; the next argument is the command
+                        (flags after the command are passed through untouched)
+
+WARNING: before running <command>, g15-boost calls /usr/bin/ai-vram-purge, which
+stops aistudio-visual, aistudio-audio and llama-swap. Never use this wrapper for
+help, probes or benchmark runners. For read-only status use
+`ujust g15-power status|check`; to hold the profile without stopping services use
+`ujust g15-power hold <lease> <note>` and `release <lease>`.
+
+Exit: 0 command/help/version ok; 64 usage error; otherwise the command's status.
+EOF
+}
+
+usage_error() {
+	usage >&2
+	dx_cli_usage_error g15-boost "$1"
+}
+
+case "${1:-}" in
+"")
+	usage_error "missing command"
+	;;
+-h | --help)
+	usage
+	exit 0
+	;;
+--version)
+	dx_cli_version g15-boost
+	exit 0
+	;;
+--)
+	shift
+	[[ $# -gt 0 ]] || usage_error "missing command after --"
+	;;
+-*)
+	usage_error "unknown option: $1 (use 'g15-boost -- <command>' for commands starting with -)"
+	;;
+esac
 
 PPD_ARGS=(--system net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile)
 TARGET="${G15_BOOST_PROFILE:-performance}"
-
-if [[ $# -eq 0 ]]; then
-	echo "usage: g15-boost <command> [args...]" >&2
-	echo "  Steam launch option:  g15-boost %command%" >&2
-	echo "  Override the profile: G15_BOOST_PROFILE=balanced-performance g15-boost ..." >&2
-	exit 64
-fi
 
 # Bound both calls: tuned-ppd can hold a reply while it applies a profile, and a
 # wrapper that blocks there never launches the game.

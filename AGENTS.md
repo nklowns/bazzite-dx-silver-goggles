@@ -163,7 +163,7 @@ no schema: adding a package is one line, adding a file is one file.
 | `files/justfiles/` | Host-side `ujust` recipes (65-dx-services.just, 66-silver-goggles.just, 67-casting.just, 68-llama.just, 95-bazzite-dx.just), installed by `build_files/50-justfiles.sh` |
 | `files/system/usr/share/ublue-os/casting/` | Staged casting **config template** (`uxplayrc.tmpl`) copied into `$HOME` by `ujust` on request. The units themselves live in `usr/lib/systemd/user/` |
 | `just/` | Modular Just recipe files (build, dev, maint, status) |
-| `scripts/` | Utility scripts (`verify-image.sh`, `sign-kmod.sh`, `load-image.sh`, `dev-shell.sh`) |
+| `scripts/` | Utility scripts (`verify-image.sh`, `sign-kmod.sh`, `load-image.sh`, `dev-shell.sh`, `test-*.sh`) |
 | `disk_config/` | Bootc Image Builder (BIB) configs for QCOW2/ISO output |
 | `image-versions.yaml` | Pins the base image tag and digest (updated by Renovate; consumed by CI, `just build` and `kmod-sign.yml`) |
 
@@ -312,6 +312,19 @@ The Agent Mesh integrates privacy-respecting search, web intelligence, and headl
 ### Scripting Conventions
 
 - Shell scripts must pass `shellcheck` (`just lint`); format with `shfmt` (`just format`).
+- Image entry scripts follow the standard CLI contract (sysexits(3)):
+  `-h`/`--help` prints usage to stdout and exits 0 without touching the host; `--version` prints
+  `<name> <short-sha> <date>` (from `/usr/share/ublue-os/silver-goggles/build-info`, written at build
+  time) and exits 0; usage errors exit 64 (`EX_USAGE`); missing host dependencies exit 69
+  (`EX_UNAVAILABLE`) with the exact `Fix:` command. Passthrough wrappers stop option parsing at `--`
+  (or at the first non-option) and return the child's exit status unchanged. Shared bash helpers live
+  in `files/system/usr/libexec/bazzite-dx-cli` (`dx_cli_version`, `dx_cli_usage_error`,
+  `dx_cli_require`). Hermetic contract tests live in `scripts/test-g15-boost.sh`,
+  `scripts/test-g15-power.sh`, `scripts/test-ai-vram-purge.sh` and
+  `scripts/test-cli-entrypoints.sh` and run in `just check`. The same help/version
+  contract covers `ai-vram-purge`, `bazzite-dx-serve`, `dx-svc`, `gpu-unlock-status`,
+  `remote-suite`, `lightpanda` and `llama-models-fetch`; no-argument `ai-vram-purge`
+  still stops the GPU Quadlets.
 - Build steps live directly in `build_files/` and carry their own integrity checks (see `build_files/90-verify.sh`).
 
 ### dx-verify: presence is not behaviour
@@ -475,13 +488,18 @@ is on the GPU. Two things ship for it, neither needing root, because `tuned-ppd`
 KDE widget does (verified: `busctl --system set-property … ActiveProfile s performance` flipped
 `fan_boost` to 100 with no password):
 
-- **`/usr/bin/g15-boost <command>`** — sets `performance`, holds it with `g15-power guard` for the
+- **`/usr/bin/g15-boost [--] <command> [args...]`** — sets `performance`, holds it with `g15-power guard` for the
   child's lifetime (a mid-run profile switch would drop the GPU to 45 W), runs the command, and
   restores the previous profile from an `EXIT`/`INT`/`TERM`/`HUP` trap. Meant as a Steam launch option:
   `g15-boost %command%`. Measured limit: bash defers a trap while a foreground child runs, so a
   `SIGTERM` to the wrapper restores only after the child exits (`kill -TERM` at t+5 s of a 30 s
   child kept `performance` until t+30 s) — which is the behaviour you want anyway, since the game
-  is still running. `SIGKILL` of the wrapper is the one uncovered case.
+  is still running. `SIGKILL` of the wrapper is the one uncovered case. `-h`/`--help` and
+  `--version` are side-effect free (exit 0, before `ai-vram-purge`/`busctl`); options stop at the
+  first non-option or `--`, unknown options exit 64, and the wrapped command's exit status is
+  returned unchanged. **Launching a command with `g15-boost` still calls `ai-vram-purge`** and
+  stops `aistudio-visual`/`aistudio-audio`/`llama-swap`; do not use it for probes or benchmark
+  runners.
 - **`ujust g15-profile [profile]`** — prints the active profile, the sysfs view, the provider's
   choices and current fan boost/RPM; with an argument, switches. It goes through PowerProfiles
   rather than the sysfs node on purpose: two writers is what produced the permanent max-fan bug,
@@ -493,8 +511,9 @@ KDE widget does (verified: `busctl --system set-property … ActiveProfile s per
   `Current Power Limit` at **115 W**, while any `low-power`/`quiet`/`cool` in either provider
   (what `tuned-ppd` applies for the PPD `power-saver` profile) caps it at **45 W**, cutting decode
   3–4×. So a "mystery 45 W clamp" with `Requested`/`Default` still at 115 W is a power-profile
-  regression, not an EC brake: `ujust g15-power check` gates a benchmark (exit 1 with the cause)
-  and `ujust g15-power hold <nome> [nota]` starts an on-demand user guard under a named lease (a
+  regression, not an EC brake: `ujust g15-power check` gates a benchmark (exit 65 with the cause;
+  sysexits: 64 usage, 69 unsupported host) and `ujust g15-power hold <nome> [nota]` starts an
+  on-demand user guard under a named lease (a
   `release` from another agent does not stop it; the unit stops when the last lease is gone; the lease is
   `$XDG_RUNTIME_DIR/g15-power/leases/<nome>.json` with `owner,pid,comm,since,note`, listed by `status`) that pulls any `quiet`/`cool`/
   `power-saver` back to `performance` for the duration, logging the pre-restore profiles to the

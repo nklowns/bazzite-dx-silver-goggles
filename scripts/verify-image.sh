@@ -70,6 +70,15 @@ podman run --rm "$img" bash -c '
 	check "thermald masked" "test -L /etc/systemd/system/thermald.service"
 	check "no build repos left" "! ls /etc/yum.repos.d/ | grep -qE \"_copr|vscode|docker|cloud-hypervisor\""
 	check "ujust present" "test -x /usr/bin/ujust"
+	check "CLI contract helper present" "test -r /usr/libexec/bazzite-dx-cli"
+	check "build metadata present" "test -s /usr/share/ublue-os/silver-goggles/build-info"
+
+	# The CLI machine contract is user-visible: help/version must answer with
+	# exit 0 and never trigger the wrapper purge/profile side effects.
+	check "g15-boost --help is side-effect free" "g15-boost --help | grep -q \"^usage: g15-boost\""
+	check "g15-boost --version prints metadata" "g15-boost --version | grep -Eq \"^g15-boost [0-9a-f]{7,} [0-9]{4}-[0-9]{2}-[0-9]{2}$\""
+	check "g15-power --help is side-effect free" "g15-power --help | grep -q \"^usage: g15-power\""
+	check "ai-vram-purge --help is side-effect free" "ai-vram-purge --help | grep -q \"^usage: ai-vram-purge\""
 
 	# The image must be able to verify its own updates: key, transport entry and
 	# policy all ship inside it, otherwise the signed ostree ref is unusable.
