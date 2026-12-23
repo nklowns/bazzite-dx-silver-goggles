@@ -272,8 +272,28 @@ jobs:
             return 1
           }
 
+          # GHCR exposes the legacy .sig tag asynchronously: measured on
+          # 2026-12-23, cosign sign pushed the signature tag and an immediate
+          # verify ~2.5s later still returned "no signatures found" while the
+          # same digest verified once the tag became visible. Retry verify
+          # instead of moving latest/stable on a propagation race. Fail closed
+          # if the signature never appears.
+          verify_digest() {
+            local target="$1"
+            local attempt
+            for attempt in 1 2 3 4 5 6; do
+              if cosign verify --key cosign.pub --insecure-ignore-tlog=true "${registry}@${target}"; then
+                return 0
+              fi
+              echo "verify ${target} attempt ${attempt} failed; signature may still be propagating, retrying in 5s"
+              sleep 5
+            done
+            echo "::error::cosign verify failed for ${target}"
+            return 1
+          }
+
           sign_digest "$digest"
-          cosign verify --key cosign.pub --insecure-ignore-tlog=true "${registry}@${digest}"
+          verify_digest "$digest"
 
           children=$(skopeo inspect --raw "docker://${registry}@${digest}" \
             | jq -r '.manifests[]?.digest')
@@ -284,7 +304,7 @@ jobs:
           for child in $children; do
             echo "Signing child manifest ${child}"
             sign_digest "$child"
-            cosign verify --key cosign.pub --insecure-ignore-tlog=true "${registry}@${child}"
+            verify_digest "$child"
           done
 
       - name: Move latest and stable
