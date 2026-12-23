@@ -157,6 +157,24 @@ t_unknown() {
 assert_ok "dx-svc --help exits 0 and prints usage" t_help
 assert_ok "dx-svc --version prints metadata" t_version
 assert_ok "dx-svc unknown action exits 64" t_unknown
+t_unknown_service() {
+	local rc=0
+	"$DX_SVC" status nonexistent-svc >/dev/null 2>&1 || rc=$?
+	[[ "$rc" -eq 66 ]]
+}
+t_missing_target() {
+	local rc=0
+	"$DX_SVC" up </dev/null >/dev/null 2>&1 || rc=$?
+	[[ "$rc" -eq 64 ]]
+}
+t_remote_refused() {
+	local rc=0
+	"$DX_SVC" remote on llama >/dev/null 2>&1 || rc=$?
+	[[ "$rc" -eq 69 ]]
+}
+assert_ok "dx-svc unknown service exits 66" t_unknown_service
+assert_ok "dx-svc missing target non-interactive exits 64" t_missing_target
+assert_ok "dx-svc refused local-only remote exits 69" t_remote_refused
 
 # 2. Security: unauthenticated local-only endpoints must be refused remote exposure
 assert_fail "remote on llama is hard-refused (port 61383 has no auth)" "$DX_SVC" remote on llama

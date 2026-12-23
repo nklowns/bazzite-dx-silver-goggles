@@ -77,7 +77,7 @@ else
 fi
 [[ -f "$CATALOG" ]] || {
 	echo "catalog not found: $CATALOG" >&2
-	exit 1
+	exit "$DX_EX_NOINPUT"
 }
 
 entry() { jq -r --arg id "$1" '.models[] | select(.id==$id) | "\(.repo) \(.file) \(.sha256) \(.size)"' "$CATALOG"; }
@@ -91,7 +91,7 @@ case "${1:-}" in
 	read -r repo file _ _ < <(entry "$2") || true
 	[[ -n "${repo:-}" ]] || {
 		echo "unknown id: $2 (catalog: $CATALOG)" >&2
-		exit 1
+		exit "$DX_EX_NOINPUT"
 	}
 	echo "$GGUF_ROOT/$repo/$file"
 	exit 0
@@ -124,11 +124,12 @@ download() { # url dest
 
 echo "catalog: $CATALOG"
 fail=0
+bad_input=0
 for id in "${ids[@]}"; do
 	read -r repo file sha size < <(entry "$id") || true
 	[[ -n "${repo:-}" ]] || {
 		echo "✗ unknown id: $id" >&2
-		fail=1
+		bad_input=1
 		continue
 	}
 	dest="$GGUF_ROOT/$repo/$file"
@@ -143,7 +144,11 @@ for id in "${ids[@]}"; do
 	fi
 	echo "↓ $id ($((size / 1048576)) MiB)"
 	mkdir -p "$(dirname "$dest")"
-	download "https://huggingface.co/$repo/resolve/main/$file" "$dest"
+	if ! download "https://huggingface.co/$repo/resolve/main/$file" "$dest"; then
+		echo "✗ $id download failed" >&2
+		fail=1
+		continue
+	fi
 	if echo "$sha  $dest" | sha256sum -c --status; then
 		echo "✓ $id (sha256 ok)"
 	else
@@ -152,4 +157,10 @@ for id in "${ids[@]}"; do
 		fail=1
 	fi
 done
-exit $fail
+if ((bad_input)); then
+	exit "$DX_EX_NOINPUT"
+fi
+if ((fail)); then
+	exit "$DX_EX_DATAERR"
+fi
+exit 0

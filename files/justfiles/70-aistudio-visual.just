@@ -88,7 +88,7 @@ visual ACTION="" *ARGS:
         ;;
     install)
         pkg="{{ ARGS }}"
-        [[ -n "$pkg" ]] || { echo "Uso: ujust visual install <pacote>" >&2; exit 2; }
+        [[ -n "$pkg" ]] || { echo "Uso: ujust visual install <pacote>" >&2; exit 64; }
         CONSTRAINTS=/usr/share/bazzite-dx/aistudio-visual/constraints.txt
         [[ -f "$CONSTRAINTS" ]] || CONSTRAINTS="{{ justfile_directory() }}/../system/usr/share/bazzite-dx/aistudio-visual/constraints.txt"
         MOUNT=()
@@ -180,6 +180,6 @@ visual ACTION="" *ARGS:
         ;;
     *)
         echo "❌ Ação desconhecida para visual: '$OPT'" >&2
-        exit 2
+        exit 64
         ;;
     esac

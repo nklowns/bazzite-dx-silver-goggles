@@ -1,5 +1,56 @@
 #!/bin/bash
 # Description: Automatically or manually disable/enable internal keyboard
+#
+# CLI contract (sysexits.h): -h/--help and --version exit 0 without scanning
+# sysfs; unknown actions exit 64.
+set -uo pipefail
+
+if [[ -n "${BZ_DX_CLI_LIB:-}" ]]; then
+	CLI_LIB="${BZ_DX_CLI_LIB}"
+else
+	script_dir="$(cd -P -- "$(dirname -- "$0")" && pwd -P)"
+	CLI_LIB="${script_dir}/../libexec/bazzite-dx-cli"
+fi
+if [[ ! -r "$CLI_LIB" ]]; then
+	echo "udev-keyboard-handler: CLI helper not found (expected /usr/libexec/bazzite-dx-cli)" >&2
+	exit 69
+fi
+# shellcheck source=/dev/null
+source "$CLI_LIB"
+
+usage() {
+	cat <<'EOF'
+usage: udev-keyboard-handler [on|off|toggle|status|auto]
+       udev-keyboard-handler -h | --help
+       udev-keyboard-handler --version
+
+  on|enable|0     enable the internal keyboard
+  off|disable|1   disable (inhibit) the internal keyboard
+  toggle          flip the current state
+  status          print enabled or disabled
+  auto            disable while an external keyboard is present (default)
+  -h, --help      show this help without scanning sysfs
+  --version       print version without scanning sysfs
+EOF
+}
+
+ACTION="${1:-auto}"
+case "$ACTION" in
+-h | --help)
+	usage
+	exit 0
+	;;
+--version)
+	dx_cli_version udev-keyboard-handler
+	exit 0
+	;;
+on | enable | 0 | off | disable | 1 | toggle | status | auto)
+	;;
+*)
+	usage >&2
+	dx_cli_usage_error udev-keyboard-handler "unknown action: $ACTION (see --help)"
+	;;
+esac
 
 # Define internal keyboard name
 INTERNAL_KBD_NAME="AT Translated Set 2 keyboard"
@@ -18,7 +69,7 @@ done
 
 if [[ -z "$INTERNAL_KBD_PATH" ]]; then
 	echo "Internal keyboard '$INTERNAL_KBD_NAME' not found." >&2
-	exit 1
+	exit "$DX_EX_UNAVAILABLE"
 fi
 
 CURRENT_STATUS=$(cat "$INTERNAL_KBD_PATH/inhibited")
@@ -44,8 +95,6 @@ set_inhibited() {
 		fi
 	fi
 }
-
-ACTION="${1:-auto}"
 
 case "$ACTION" in
 on | enable | 0)
@@ -95,9 +144,5 @@ auto)
 	else
 		set_inhibited 0
 	fi
-	;;
-*)
-	echo "Usage: $0 [on|off|toggle|status|auto]" >&2
-	exit 1
 	;;
 esac

@@ -228,6 +228,6 @@ kb ACTION="" *ARGS:
         ;;
     *)
         echo "❌ Ação desconhecida para kb: '$OPT'" >&2
-        exit 2
+        exit 64
         ;;
     esac

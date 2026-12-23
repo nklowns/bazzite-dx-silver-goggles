@@ -99,6 +99,6 @@ llama ACTION="" *ARGS:
         ;;
     *)
         echo "❌ Ação desconhecida para llama: '$OPT'" >&2
-        exit 2
+        exit 64
         ;;
     esac

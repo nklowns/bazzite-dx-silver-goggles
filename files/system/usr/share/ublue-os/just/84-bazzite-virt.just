@@ -11,7 +11,7 @@ virt ACTION="" *ARGS:
             OPT="$(ugum choose --header "Virtualização:" "setup" "win" "mac" "vfio")" || exit 0
         else
             echo "Uso: ujust virt <setup|win|mac|vfio> [opções]" >&2
-            exit 2
+            exit 64
         fi
     fi
     case "$OPT" in
@@ -20,5 +20,5 @@ virt ACTION="" *ARGS:
     mac) /usr/libexec/bazzite-dx-macos-utils {{ ARGS }} ;;
     vfio) /usr/libexec/bazzite-dx-manage-vfio {{ ARGS }} ;;
     help | -h | --help) echo "Uso: ujust virt <setup|win|mac|vfio> [opções]" ;;
-    *) echo "❌ Ação desconhecida para virt: '$OPT'" >&2; exit 2 ;;
+    *) echo "❌ Ação desconhecida para virt: '$OPT'" >&2; exit 64 ;;
     esac

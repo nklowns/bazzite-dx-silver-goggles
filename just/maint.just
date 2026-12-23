@@ -139,6 +139,7 @@ check:
     bash scripts/test-g15-boost.sh || rc=1
     bash scripts/test-ai-vram-purge.sh || rc=1
     bash scripts/test-cli-entrypoints.sh || rc=1
+    bash scripts/test-kb-cli.sh || rc=1
     bash scripts/test-quadlet-ports.sh || rc=1
     bash scripts/test-check-quadlet-integrity.sh || rc=1
     bash scripts/test-check-image-layer.sh || rc=1

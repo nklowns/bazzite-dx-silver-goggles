@@ -12,6 +12,10 @@ lib="${repo_root}/files/system/usr/libexec/bazzite-dx-cli"
 remote_suite="${repo_root}/files/system/usr/bin/remote-suite"
 lightpanda="${repo_root}/files/system/usr/bin/lightpanda"
 llama_fetch="${repo_root}/files/system/usr/bin/llama-models-fetch"
+udev_kbd="${repo_root}/files/system/usr/bin/udev-keyboard-handler"
+webcam="${repo_root}/files/system/usr/bin/webcam-receiver"
+bling_check="${repo_root}/files/system/usr/bin/bling-check"
+g15_status="${repo_root}/files/system/usr/bin/g15-status"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -26,7 +30,7 @@ IMAGE_REVISION=0123456789abcdef0123456789abcdef01234567
 IMAGE_CREATED=2026-12-23T15:00:00Z
 EOF
 
-for cmd in systemctl flatpak tailscale ss podman jq; do
+for cmd in systemctl flatpak tailscale ss podman; do
 	cat >"${mock_bin}/${cmd}" <<'EOF'
 #!/usr/bin/env bash
 printf '%s %s\n' "$(basename "$0")" "$*" >>"${MOCK_LOG:?}"
@@ -34,7 +38,6 @@ exit 1
 EOF
 	chmod +x "${mock_bin}/${cmd}"
 done
-# jq must work for llama-models-fetch --list/catalog checks, so only log side effects for others.
 
 cat >"$tmp/catalog.json" <<'EOF'
 {"models": [
@@ -66,6 +69,7 @@ run_contract() {
 		BZ_DX_BUILD_INFO="$tmp/build-info" \
 		LLAMA_MODELS_CATALOG="$tmp/catalog.json" \
 		GGUF_ROOT="$tmp/gguf" \
+		DEFAULT_WEBCAM_IP="" \
 		HOME="$tmp/home" \
 		timeout 5 "$bin" "$@" >"$out" 2>"$err"
 	rc=$?
@@ -101,5 +105,58 @@ run_contract "llama-models-fetch --help prints usage without catalog lookup" 0 s
 run_contract "llama-models-fetch --version prints metadata" 0 stdout '^llama-models-fetch 0123456 2026-12-23$' "$llama_fetch" --version
 run_contract "llama-models-fetch --path without id exits 64" 64 stderr '^usage: llama-models-fetch' "$llama_fetch" --path
 
+run_contract "udev-keyboard-handler --help exits 0 without sysfs scan" 0 stdout '^usage: udev-keyboard-handler' "$udev_kbd" --help
+run_contract "udev-keyboard-handler --version prints metadata" 0 stdout '^udev-keyboard-handler 0123456 2026-12-23$' "$udev_kbd" --version
+run_contract "udev-keyboard-handler unknown action exits 64" 64 stderr '^usage: udev-keyboard-handler' "$udev_kbd" --bogus
+
+run_contract "webcam-receiver --help prints usage" 0 stdout '^usage: webcam-receiver' "$webcam" --help
+run_contract "webcam-receiver --version prints metadata" 0 stdout '^webcam-receiver 0123456 2026-12-23$' "$webcam" --version
+run_contract "webcam-receiver unknown option exits 64" 64 stderr '^usage: webcam-receiver' "$webcam" --bogus
+run_contract "webcam-receiver missing host exits 64" 64 stderr '^usage: webcam-receiver' "$webcam"
+
+run_contract "bling-check --help prints usage" 0 stdout '^usage: bling-check' "$bling_check" --help
+run_contract "bling-check --version prints metadata" 0 stdout '^bling-check 0123456 2026-12-23$' "$bling_check" --version
+run_contract "bling-check unexpected arg exits 64" 64 stderr '^usage: bling-check' "$bling_check" --bogus
+
+run_contract "g15-status --help prints usage" 0 stdout '^usage: g15-status' "$g15_status" --help
+run_contract "g15-status --version prints metadata" 0 stdout '^g15-status 0123456 2026-12-23$' "$g15_status" --version
+run_contract "g15-status unexpected arg exits 64" 64 stderr '^usage: g15-status' "$g15_status" --bogus
+
+# llama-models-fetch data/environment errors use sysexits too.
+missing_catalog_rc=0
+env PATH="${mock_bin}:$PATH" MOCK_LOG="$log" BZ_DX_CLI_LIB="$lib" \
+	LLAMA_MODELS_CATALOG="$tmp/missing.json" GGUF_ROOT="$tmp/gguf" HOME="$tmp/home" \
+	timeout 5 "$llama_fetch" --list >"${tmp}/out" 2>"${tmp}/err" || missing_catalog_rc=$?
+if [[ "$missing_catalog_rc" -eq 66 ]] && grep -q 'catalog not found' "${tmp}/err"; then
+	pass_test "llama-models-fetch missing catalog exits 66"
+else
+	fail_test "llama-models-fetch missing catalog exits 66 (rc=$missing_catalog_rc)"
+fi
+unknown_id_rc=0
+env PATH="${mock_bin}:$PATH" MOCK_LOG="$log" BZ_DX_CLI_LIB="$lib" \
+	LLAMA_MODELS_CATALOG="$tmp/catalog.json" GGUF_ROOT="$tmp/gguf" HOME="$tmp/home" \
+	timeout 5 "$llama_fetch" --path does-not-exist >"${tmp}/out" 2>"${tmp}/err" || unknown_id_rc=$?
+if [[ "$unknown_id_rc" -eq 66 ]] && grep -q 'unknown id' "${tmp}/err"; then
+	pass_test "llama-models-fetch unknown id exits 66"
+else
+	fail_test "llama-models-fetch unknown id exits 66 (rc=$unknown_id_rc)"
+fi
+mkdir -p "$tmp/gguf/active"
+printf 'not-the-weight' >"$tmp/gguf/active/keep.gguf"
+corrupt_rc=0
+env PATH="${mock_bin}:$PATH" MOCK_LOG="$log" BZ_DX_CLI_LIB="$lib" \
+	LLAMA_MODELS_CATALOG="$tmp/catalog.json" GGUF_ROOT="$tmp/gguf" HOME="$tmp/home" \
+	timeout 5 "$llama_fetch" --verify active:keep >"${tmp}/out" 2>"${tmp}/err" || corrupt_rc=$?
+if [[ "$corrupt_rc" -eq 65 ]] && grep -q 'missing or corrupt' "${tmp}/out"; then
+	pass_test "llama-models-fetch --verify corrupt exits 65"
+else
+	fail_test "llama-models-fetch --verify corrupt exits 65 (rc=$corrupt_rc)"
+fi
+
 echo "CLI entrypoint tests: $pass passed, $fail failed."
+if grep -rnE '\bexit 2\b' "${repo_root}/files/justfiles" "${repo_root}/files/system/usr/share/ublue-os/just" >/dev/null 2>&1; then
+	fail_test "ujust recipes still use legacy exit 2 for usage errors"
+else
+	pass_test "ujust recipes use sysexits (no legacy exit 2 usage errors)"
+fi
 [[ "$fail" -eq 0 ]]

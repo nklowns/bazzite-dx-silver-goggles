@@ -6,7 +6,6 @@ curated presets and live OPDS v2 search against https://library.kiwix.org.
 """
 from __future__ import annotations
 
-import argparse
 import os
 import shutil
 import subprocess
@@ -15,6 +14,16 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "libexec"))
+from bazzite_dx_cli import (  # noqa: E402
+    EX_DATAERR,
+    EX_SOFTWARE,
+    EX_UNAVAILABLE,
+    EX_USAGE,
+    DxArgumentParser,
+    add_version,
+)
 
 ZIM_DIR = Path(os.environ.get("KB_ZIM_DIR", "/var/srv/kb/zim"))
 OPDS_BASE = "https://library.kiwix.org/catalog/v2/entries"
@@ -175,7 +184,7 @@ def cmd_fetch(target: str, lang: str, dry_run: bool) -> int:
         fname = Path(urllib.parse.urlparse(url).path).name
         if not fname.endswith(".zim"):
             print(f"❌ URL não aponta para um arquivo .zim: {url}", file=sys.stderr)
-            return 2
+            return EX_USAGE
         dest = ZIM_DIR / fname
         if dry_run:
             print(f"would download {url} -> {dest}")
@@ -207,7 +216,7 @@ def cmd_fetch(target: str, lang: str, dry_run: bool) -> int:
 
     if not entries:
         print(f"❌ Nenhum arquivo ZIM encontrado para '{target}'.", file=sys.stderr)
-        return 1
+        return EX_DATAERR
 
     best = entries[0]
     dest = ZIM_DIR / str(best["filename"])
@@ -225,7 +234,7 @@ def cmd_update(dry_run: bool) -> int:
 
     if not ZIM_DIR.is_dir():
         print(f"❌ {ZIM_DIR} não existe.", file=sys.stderr)
-        return 1
+        return EX_UNAVAILABLE
     zims = sorted(ZIM_DIR.glob("*.zim"))
     if not zims:
         print("ℹ️  Nenhum .zim instalado para atualizar.")
@@ -267,10 +276,11 @@ def cmd_update(dry_run: bool) -> int:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(
+    parser = DxArgumentParser(
         prog="kb-zim-fetch",
         description="Busca e baixa arquivos ZIM do catálogo oficial Kiwix para /var/srv/kb/zim.",
     )
+    add_version(parser, "kb-zim-fetch")
     parser.add_argument("target", nargs="?", help="Preset (ex: starter, wiki-pt-mini, archwiki), termo de busca ou URL .zim")
     parser.add_argument("--presets", action="store_true", help="Listar presets curados")
     parser.add_argument("--search", metavar="QUERY", help="Apenas buscar no catálogo OPDS sem baixar")
@@ -290,4 +300,16 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (ValueError, ET.ParseError, RuntimeError) as exc:
+        print(f"kb-zim-fetch: {exc}", file=sys.stderr)
+        sys.exit(EX_DATAERR)
+    except (OSError, urllib.error.URLError) as exc:
+        print(f"kb-zim-fetch: {exc}", file=sys.stderr)
+        sys.exit(EX_UNAVAILABLE)
+    except subprocess.CalledProcessError as exc:
+        print(f"kb-zim-fetch: comando falhou ({exc.returncode}): {exc.cmd}", file=sys.stderr)
+        sys.exit(EX_SOFTWARE)

@@ -7,7 +7,6 @@ without downloading the ~140 GB planet archive.
 """
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -17,6 +16,16 @@ import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "libexec"))
+from bazzite_dx_cli import (  # noqa: E402
+    EX_DATAERR,
+    EX_SOFTWARE,
+    EX_UNAVAILABLE,
+    EX_USAGE,
+    DxArgumentParser,
+    add_version,
+)
 
 MAPS_DIR = Path(os.environ.get("KB_MAPS_DIR", "/var/srv/kb/maps"))
 BUILDS_META_URL = "https://build-metadata.protomaps.dev/builds.json"
@@ -94,7 +103,7 @@ def download_url(url: str, dry_run: bool) -> int:
     fname = Path(urllib.parse.urlparse(url).path).name
     if not fname.endswith((".pmtiles", ".mbtiles")):
         print(f"❌ Esperado arquivo .pmtiles ou .mbtiles (recebido: {fname})", file=sys.stderr)
-        return 2
+        return EX_DATAERR
     dest = MAPS_DIR / fname
     if dry_run:
         print(f"would download {url} -> {dest}")
@@ -346,10 +355,11 @@ def extract_bbox(bbox: str, name: str, maxzoom: int, source: str, dry_run: bool)
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(
+    parser = DxArgumentParser(
         prog="kb-maps-fetch",
         description="Extrai recortes regionais PMTiles (Protomaps) ou baixa mapas offline para /var/srv/kb/maps.",
     )
+    add_version(parser, "kb-maps-fetch")
     parser.add_argument("target", nargs="?", help="Preset (ex: monaco, sao-paulo, lisbon), 'list', ou URL .pmtiles/.mbtiles")
     parser.add_argument("--bbox", help="Bounding box: min_lon,min_lat,max_lon,max_lat")
     parser.add_argument("--name", help="Nome do arquivo de saída (sem .pmtiles) ao usar --bbox")
@@ -382,8 +392,20 @@ def main(argv: list[str]) -> int:
         return extract_bbox(bbox, args.target, mz, args.source, args.dry_run)
 
     print(f"❌ Preset ou URL desconhecido: '{args.target}'. Use --presets para listar opções.", file=sys.stderr)
-    return 2
+    return EX_USAGE
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except ValueError as exc:
+        print(f"kb-maps-fetch: {exc}", file=sys.stderr)
+        sys.exit(EX_USAGE)
+    except (OSError, RuntimeError) as exc:
+        print(f"kb-maps-fetch: {exc}", file=sys.stderr)
+        sys.exit(EX_UNAVAILABLE)
+    except subprocess.CalledProcessError as exc:
+        print(f"kb-maps-fetch: comando falhou ({exc.returncode}): {exc.cmd}", file=sys.stderr)
+        sys.exit(EX_SOFTWARE)

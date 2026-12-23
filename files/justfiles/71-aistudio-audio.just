@@ -75,6 +75,6 @@ audio ACTION="" *ARGS:
         ;;
     *)
         echo "❌ Ação desconhecida para audio: '$OPT'" >&2
-        exit 2
+        exit 64
         ;;
     esac

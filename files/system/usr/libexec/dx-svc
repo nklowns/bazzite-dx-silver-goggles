@@ -132,7 +132,7 @@ resolve_unit() {
 		return 0
 	fi
 	echo "❌ Serviço desconhecido: '${raw}' (não encontrado em ${UNIT_DIR})." >&2
-	return 1
+	return "$DX_EX_NOINPUT"
 }
 
 expand_group() {
@@ -241,11 +241,26 @@ pick_unit() {
 	if ! is_tty || ! has_ugum; then
 		echo "❌ Alvo obrigatório fora de terminal interativo. Disponíveis:" >&2
 		printf '  %s\n' "${choices[@]}" >&2
-		return 2
+		return "$DX_EX_USAGE"
 	fi
 	local picked
 	picked="$(ugum choose --header "$header" "${choices[@]}")" || return 1
 	resolve_unit "${picked%% *}"
+}
+
+# pick_or_exit <filter> <header>
+# Print the selected unit; exit 0 when the user cancels the picker (rc=1),
+# preserve the sysexits code for non-interactive misuse (64) or unknown unit.
+pick_or_exit() {
+	local picked rc=0
+	picked="$(pick_unit "$@")" || rc=$?
+	if ((rc == 1)); then
+		exit 0
+	fi
+	if ((rc != 0)); then
+		exit "$rc"
+	fi
+	printf '%s\n' "$picked"
 }
 
 cmd_status() {
@@ -350,14 +365,14 @@ _pre_start_hook() {
 	aistudio-visual)
 		if [[ ! -d /var/srv/visual ]]; then
 			echo "❌ /var/srv/visual não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
-			return 1
+			return "$DX_EX_UNAVAILABLE"
 		fi
 		mkdir -p "${XDG_PICTURES_DIR:-$HOME/Pictures}/AI_Studio"
 		;;
 	aistudio-audio)
 		if [[ ! -d /var/srv/audio/data ]]; then
 			echo "❌ /var/srv/audio/data não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
-			return 1
+			return "$DX_EX_UNAVAILABLE"
 		fi
 		mkdir -p "${XDG_MUSIC_DIR:-$HOME/Music}/AI_Studio"
 		;;
@@ -378,7 +393,7 @@ _pre_start_hook() {
 	kb-chat)
 		if [[ ! -d /var/srv/kb/chat ]]; then
 			echo "❌ /var/srv/kb/chat não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
-			return 1
+			return "$DX_EX_UNAVAILABLE"
 		fi
 		if [[ -e "$LLAMA_CFG" ]] && ! systemctl --user is-active --quiet llama-swap.service; then
 			echo "→ Iniciando dependência llama-swap..."
@@ -388,7 +403,7 @@ _pre_start_hook() {
 	kb-kiwix)
 		if [[ ! -d /var/srv/kb/zim ]]; then
 			echo "❌ /var/srv/kb/zim não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
-			return 1
+			return "$DX_EX_UNAVAILABLE"
 		fi
 		if [[ ! -f /var/srv/kb/zim/library.xml ]]; then
 			printf '<library version="1.0"></library>\n' >/var/srv/kb/zim/library.xml
@@ -397,7 +412,7 @@ _pre_start_hook() {
 	kb-maps)
 		if [[ ! -d /var/srv/kb/maps ]]; then
 			echo "❌ /var/srv/kb/maps não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
-			return 1
+			return "$DX_EX_UNAVAILABLE"
 		fi
 		mkdir -p /var/srv/kb/maps/styles /var/srv/kb/maps/fonts
 		chmod 0755 /var/srv/kb/maps/styles /var/srv/kb/maps/fonts
@@ -411,13 +426,13 @@ _pre_start_hook() {
 	kb-openzim-mcp)
 		if [[ ! -d /var/srv/kb/zim ]]; then
 			echo "❌ /var/srv/kb/zim não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
-			return 1
+			return "$DX_EX_UNAVAILABLE"
 		fi
 		;;
 	mesh-recoll)
 		if [[ ! -d /var/srv/recoll/xapiandb ]]; then
 			echo "❌ /var/srv/recoll/xapiandb não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
-			return 1
+			return "$DX_EX_UNAVAILABLE"
 		fi
 		if [[ ! -f "$HOME/.config/recoll/recoll.conf" ]]; then
 			mkdir -p "$HOME/.config/recoll"
@@ -439,7 +454,7 @@ _start_one() {
 		if [[ "$force_offline" == true || -f "$OFFLINE_ENV" ]]; then
 			echo "❌ Imagem de $(short_name "$u") não está em cache local (modo offline ativo)." >&2
 			echo "   Quando estiver online, rode: ujust svc prefetch $(short_name "$u")" >&2
-			return 1
+			return "$DX_EX_UNAVAILABLE"
 		fi
 		echo "⚠️  Imagem de $(short_name "$u") não está em cache local — o systemd fará pull agora."
 	fi
@@ -509,14 +524,18 @@ cmd_up() {
 	done
 
 	if [[ -z "$target" ]]; then
-		target="$(pick_unit all "Escolha o serviço para iniciar:")" || exit 0
+		target="$(pick_or_exit all "Escolha o serviço para iniciar:")"
 	fi
 
-	local u
+	local u rc=0 list=""
+	list="$(expand_group "$target")" || rc=$?
+	if ((rc != 0)); then
+		exit "$rc"
+	fi
 	while IFS= read -r u; do
 		[[ -n "$u" ]] || continue
 		_start_one "$u" "$swap" "$force_offline"
-	done < <(expand_group "$target")
+	done <<<"$list"
 }
 
 _stop_one() {
@@ -531,22 +550,31 @@ _stop_one() {
 cmd_down() {
 	local target="${1:-}"
 	if [[ -z "$target" ]]; then
-		if ! target="$(pick_unit active "Escolha o serviço ativo para parar:")"; then
+		local rc=0
+		target="$(pick_unit active "Escolha o serviço ativo para parar:")" || rc=$?
+		if ((rc == 1)); then
 			echo "✅ Nenhum serviço Quadlet ativo."
 			return 0
+		fi
+		if ((rc != 0)); then
+			exit "$rc"
 		fi
 	fi
 
 	case "$target" in
 	gpu)
-		local u stopped=0
+		local u stopped=0 rc=0 list=""
+		list="$(expand_group gpu)" || rc=$?
+		if ((rc != 0)); then
+			exit "$rc"
+		fi
 		while IFS= read -r u; do
 			[[ -n "$u" ]] || continue
 			if systemctl --user is-active --quiet "${u}.service" 2>/dev/null; then
 				_stop_one "$u"
 				stopped=$((stopped + 1))
 			fi
-		done < <(expand_group gpu)
+		done <<<"$list"
 		if [[ "$stopped" -eq 0 ]]; then
 			echo "✅ Nenhum consumidor de GPU ativo."
 		fi
@@ -565,11 +593,15 @@ cmd_down() {
 		echo "🛑 Todos os serviços Quadlet parados."
 		;;
 	*)
-		local u
+		local u rc=0 list=""
+		list="$(expand_group "$target")" || rc=$?
+		if ((rc != 0)); then
+			exit "$rc"
+		fi
 		while IFS= read -r u; do
 			[[ -n "$u" ]] || continue
 			_stop_one "$u"
-		done < <(expand_group "$target")
+		done <<<"$list"
 		;;
 	esac
 }
@@ -577,7 +609,7 @@ cmd_down() {
 cmd_restart() {
 	local target="${1:-}"
 	if [[ -z "$target" ]]; then
-		target="$(pick_unit active "Escolha o serviço para reiniciar:")" || exit 0
+		target="$(pick_or_exit active "Escolha o serviço para reiniciar:")"
 	fi
 	local u
 	u="$(resolve_unit "$target")"
@@ -588,7 +620,7 @@ cmd_restart() {
 cmd_logs() {
 	local target="${1:-}"
 	if [[ -z "$target" ]]; then
-		target="$(pick_unit all "Escolha o serviço para ver logs:")" || exit 0
+		target="$(pick_or_exit all "Escolha o serviço para ver logs:")"
 	fi
 	local u
 	u="$(resolve_unit "$target")"
@@ -607,7 +639,7 @@ cmd_remote() {
 	esac
 
 	if [[ -z "$target" ]]; then
-		target="$(pick_unit remote "Escolha o serviço para Tailscale Serve (${action}):")" || exit 0
+		target="$(pick_or_exit remote "Escolha o serviço para Tailscale Serve (${action}):")"
 	fi
 	local u
 	u="$(resolve_unit "$target")"
@@ -616,14 +648,14 @@ cmd_remote() {
 		local lp
 		lp="$(unit_primary_port "$u")"
 		echo "❌ $(short_name "$u") (:${lp:-local}) não possui autenticação e nunca deve ser exposto no tailnet." >&2
-		exit 1
+		exit "$DX_EX_UNAVAILABLE"
 	fi
 
 	local port
 	port="$(unit_primary_port "$u")"
 	if [[ -z "$port" || "$port" -lt 61300 || "$port" -gt 61399 ]]; then
 		echo "❌ $(short_name "$u") não possui porta loopback na faixa DX (61300-61399)." >&2
-		exit 1
+		exit "$DX_EX_UNAVAILABLE"
 	fi
 
 	case "$action" in
@@ -633,7 +665,7 @@ cmd_remote() {
 	on)
 		if ! systemctl --user is-active --quiet "${u}.service" 2>/dev/null; then
 			echo "❌ $(short_name "$u") não está ativo. Rode 'ujust svc up $(short_name "$u")' primeiro." >&2
-			exit 1
+			exit "$DX_EX_UNAVAILABLE"
 		fi
 		"$SERVE_BIN" ensure "$port"
 		local dns
@@ -659,7 +691,7 @@ cmd_boot() {
 	esac
 
 	if [[ -z "$target" ]]; then
-		target="$(pick_unit all "Escolha o serviço para autostart (${action}):")" || exit 0
+		target="$(pick_or_exit all "Escolha o serviço para autostart (${action}):")"
 	fi
 	local u
 	u="$(resolve_unit "$target")"
@@ -687,9 +719,14 @@ cmd_boot() {
 
 cmd_prefetch() {
 	local target="${1:-all}"
-	local cached=0 pulled=0 failed=0
+	local cached=0 pulled=0 failed=0 rc=0 list=""
 	local -A seen_imgs=()
 	local u img
+
+	list="$(expand_group "$target")" || rc=$?
+	if ((rc != 0)); then
+		exit "$rc"
+	fi
 
 	while IFS= read -r u; do
 		[[ -n "$u" ]] || continue
@@ -712,11 +749,14 @@ cmd_prefetch() {
 				failed=$((failed + 1))
 			fi
 		fi
-	done < <(expand_group "$target")
+	done <<<"$list"
 
 	echo
 	echo "Prefetch concluído: cached=${cached} | pulled=${pulled} | failed=${failed}"
-	[[ "$failed" -eq 0 ]]
+	if ((failed > 0)); then
+		return "$DX_EX_UNAVAILABLE"
+	fi
+	return 0
 }
 
 cmd_offline() {
@@ -795,7 +835,7 @@ cmd_prune() {
 	)
 	if [[ ${#allow[@]} -eq 0 ]]; then
 		echo "❌ Nenhum Image= declarado — recusando podar." >&2
-		return 1
+		return "$DX_EX_UNAVAILABLE"
 	fi
 
 	_repo_of() {
@@ -886,7 +926,7 @@ cmd_prune() {
 					echo "    ✔ removida"
 				else
 					echo "    ❌ falha ao remover $id" >&2
-					return 1
+					return "$DX_EX_SOFTWARE"
 				fi
 			fi
 		done

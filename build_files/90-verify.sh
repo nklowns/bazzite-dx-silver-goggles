@@ -33,6 +33,7 @@ readonly AUDIT_REGISTRY=(
 	"file|/usr/libexec/bazzite-dx-groups|Asset: DX Groups Orchestrator|Error"
 	"file|/usr/libexec/bazzite-dx-serve|Asset: Tailscale Serve Helper|Error"
 	"file|/usr/libexec/bazzite-dx-cli|Asset: CLI Contract Helpers|Error"
+	"file|/usr/libexec/bazzite_dx_cli.py|Asset: Python CLI Contract Helpers|Error"
 	"file|/usr/libexec/bazzite-dx-sunshine-apps|Asset: Sunshine Multi-Monitor Apps Helper|Error"
 	"file|/usr/libexec/bazzite-dx-virt-lib|Asset: Virt Shared Library|Error"
 	"file|/usr/lib/systemd/system/bazzite-dx-groups.service|Asset: DX Groups Service|Error"

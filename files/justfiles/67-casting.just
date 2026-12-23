@@ -118,7 +118,7 @@ casting ACTION="" *ARGS:
             systemctl --user disable --now uxplay.service || true
             echo "🛑 UxPlay parado e desabilitado."
             ;;
-        *) echo "Uso: ujust casting airplay <status|up|down|boot-on|boot-off|setup|off>" >&2; exit 2 ;;
+        *) echo "Uso: ujust casting airplay <status|up|down|boot-on|boot-off|setup|off>" >&2; exit 64 ;;
         esac
         ;;
     fcast)
@@ -150,7 +150,7 @@ casting ACTION="" *ARGS:
             systemctl --user disable --now fcast-receiver.service >/dev/null 2>&1 || true
             echo "🛑 FCast receiver encerrado."
             ;;
-        *) echo "Uso: ujust casting fcast <setup [yes]|off>" >&2; exit 2 ;;
+        *) echo "Uso: ujust casting fcast <setup [yes]|off>" >&2; exit 64 ;;
         esac
         ;;
     android)
@@ -159,7 +159,7 @@ casting ACTION="" *ARGS:
         case "$sub" in
         pair)
             HOST="${1:-}"; PORT="${2:-}"
-            [[ -n "$HOST" && -n "$PORT" ]] || { echo "Uso: ujust casting android pair <host> <port>" >&2; exit 2; }
+            [[ -n "$HOST" && -n "$PORT" ]] || { echo "Uso: ujust casting android pair <host> <port>" >&2; exit 64; }
             command -v adb >/dev/null 2>&1 || { echo "adb not found. Run 'ujust brew install personal'." >&2; exit 1; }
             TARGET="$HOST"
             if command -v tailscale >/dev/null && tailscale status >/dev/null 2>&1; then
@@ -189,12 +189,12 @@ casting ACTION="" *ARGS:
             adb connect "$TARGET:$PORT"
             exec scrcpy --tcpip="$TARGET:$PORT"
             ;;
-        *) echo "Uso: ujust casting android <pair <host> <port>|mirror [host] [port]>" >&2; exit 2 ;;
+        *) echo "Uso: ujust casting android <pair <host> <port>|mirror [host] [port]>" >&2; exit 64 ;;
         esac
         ;;
     kdeconnect)
         HOST="${1:-}"
-        [[ -n "$HOST" ]] || { echo "Uso: ujust casting kdeconnect <host-or-ip>" >&2; exit 2; }
+        [[ -n "$HOST" ]] || { echo "Uso: ujust casting kdeconnect <host-or-ip>" >&2; exit 64; }
         command -v gdbus >/dev/null 2>&1 || { echo "gdbus not found." >&2; exit 1; }
         TARGET="$HOST"
         if command -v tailscale >/dev/null && tailscale status >/dev/null 2>&1; then
@@ -247,6 +247,6 @@ casting ACTION="" *ARGS:
         ;;
     *)
         echo "❌ Ação desconhecida para casting: '$OPT'" >&2
-        exit 2
+        exit 64
         ;;
     esac

@@ -257,6 +257,6 @@ audit ACTION="":
         ;;
     *)
         echo "❌ Auditoria desconhecida: '$OPT'" >&2
-        exit 2
+        exit 64
         ;;
     esac

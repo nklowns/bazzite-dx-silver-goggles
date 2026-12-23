@@ -224,7 +224,7 @@ mesh ACTION="" *ARGS:
                 ;;
             *)
                 echo "Uso: ujust mesh trawl-warp <on|off|status>" >&2
-                exit 2
+                exit 64
                 ;;
         esac
         ;;
@@ -296,6 +296,6 @@ mesh ACTION="" *ARGS:
         ;;
     *)
         echo "❌ Ação desconhecida para mesh: '$OPT'" >&2
-        exit 2
+        exit 64
         ;;
     esac

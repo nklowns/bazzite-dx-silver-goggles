@@ -188,7 +188,7 @@ dx ACTION="" *ARGS:
             ;;
         list-all) getent group | cut -d: -f1 | sort ;;
         list-active) id -Gn | tr ' ' '\n' | sort ;;
-        *) echo "Uso: ujust dx group <sync|list-active|list-all>" >&2; exit 2 ;;
+        *) echo "Uso: ujust dx group <sync|list-active|list-all>" >&2; exit 64 ;;
         esac
         ;;
     workspace)
@@ -226,7 +226,7 @@ dx ACTION="" *ARGS:
             fi
             ;;
         add)
-            [[ -n "$target" ]] || { [[ -t 0 ]] && target="$(ugum input --placeholder "Caminho (ex.: ~/dev)")" || { echo "Uso: ujust dx workspace add <dir>" >&2; exit 2; }; }
+            [[ -n "$target" ]] || { [[ -t 0 ]] && target="$(ugum input --placeholder "Caminho (ex.: ~/dev)")" || { echo "Uso: ujust dx workspace add <dir>" >&2; exit 64; }; }
             target="$(realpath -m "${target/#\~/$HOME}")"
             mkdir -p "$HOME/.config/bazzite-dx" && chmod 700 "$HOME/.config/bazzite-dx"
             touch "$CFG_FILE" && chmod 600 "$CFG_FILE"
@@ -246,7 +246,7 @@ dx ACTION="" *ARGS:
             sync_recoll
             echo "🗑️ Workspace removido: $target"
             ;;
-        *) echo "Uso: ujust dx workspace <list|add <dir>|remove [dir]>" >&2; exit 2 ;;
+        *) echo "Uso: ujust dx workspace <list|add <dir>|remove [dir]>" >&2; exit 64 ;;
         esac
         ;;
     keybindings)
@@ -263,7 +263,7 @@ dx ACTION="" *ARGS:
         ;;
     *)
         echo "❌ Ação desconhecida para dx: '$OPT'" >&2
-        exit 2
+        exit 64
         ;;
     esac
 
@@ -312,7 +312,7 @@ brew ACTION="" FLAVOR="":
     cncf) FILES=("$BREW_DIR/cncf.Brewfile") ;;
     personal) FILES=("$BREW_DIR/silver-goggles.Brewfile") ;;
     all) FILES=("$BREW_DIR/cli.Brewfile" "$BREW_DIR/ai-tools.Brewfile" "$BREW_DIR/cncf.Brewfile" "$BREW_DIR/dx-build.Brewfile" "$BREW_DIR/dx-fonts.Brewfile" "$BREW_DIR/silver-goggles.Brewfile") ;;
-    *) echo "❌ Flavor desconhecido: '$FLV' (use cli|ai|cncf|personal|all)" >&2; exit 2 ;;
+    *) echo "❌ Flavor desconhecido: '$FLV' (use cli|ai|cncf|personal|all)" >&2; exit 64 ;;
     esac
 
     OVERALL_RC=0
@@ -339,7 +339,7 @@ brew ACTION="" FLAVOR="":
             ;;
         check) brew bundle check --file="$FILE" || OVERALL_RC=1 ;;
         cleanup) brew bundle cleanup --file="$FILE" ;;
-        *) echo "Uso: ujust brew <install|check|cleanup|trust> [cli|ai|cncf|personal|all]" >&2; exit 2 ;;
+        *) echo "Uso: ujust brew <install|check|cleanup|trust> [cli|ai|cncf|personal|all]" >&2; exit 64 ;;
         esac
     done
     exit "$OVERALL_RC"

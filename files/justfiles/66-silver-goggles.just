@@ -31,7 +31,7 @@ autologin ACTION="":
             OPT="$(ugum choose --header "Autologin + lock-on-session-start:" "setup" "teardown")" || exit 0
         else
             echo "Uso: ujust autologin <setup|teardown>" >&2
-            exit 2
+            exit 64
         fi
     fi
     case "$OPT" in
@@ -51,7 +51,7 @@ autologin ACTION="":
         AUTOLOGIN_USER="$(grep -oP '^\s*User=\K.*' /etc/plasmalogin.conf 2>/dev/null | tail -1 || true)"
         [[ -n "$AUTOLOGIN_USER" ]] && echo "⚠️  Autologin segue ativo para '$AUTOLOGIN_USER' em System Settings → Login Screen."
         ;;
-    *) echo "Uso: ujust autologin <setup|teardown>" >&2; exit 2 ;;
+    *) echo "Uso: ujust autologin <setup|teardown>" >&2; exit 64 ;;
     esac
 
 # Gerenciar Cockpit Web Admin (:61390). Opções: status | up | down | boot-on | boot-off | remote-on | remote-off
@@ -106,7 +106,7 @@ dx-cockpit ACTION="":
         /usr/libexec/bazzite-dx-serve off 61390 || true
         echo "🔓 Cockpit removido do Tailscale Serve."
         ;;
-    *) echo "Uso: ujust dx-cockpit <status|up|down|boot-on|boot-off|remote-on|remote-off>" >&2; exit 2 ;;
+    *) echo "Uso: ujust dx-cockpit <status|up|down|boot-on|boot-off|remote-on|remote-off>" >&2; exit 64 ;;
     esac
 
 # Gerenciar Sunshine Game Streaming (:61395). Opções: status | up | down | boot-on | boot-off | remote-setup | multimon | lan-on | lan-off
@@ -188,7 +188,7 @@ sunshine ACTION="":
             --remove-port=47984/udp --remove-port=47989/udp --remove-port=48010/udp || true
         echo "✅ Portas LAN do Sunshine fechadas."
         ;;
-    *) echo "Uso: ujust sunshine <status|up|down|boot-on|boot-off|remote-setup|multimon|lan-on|lan-off>" >&2; exit 2 ;;
+    *) echo "Uso: ujust sunshine <status|up|down|boot-on|boot-off|remote-setup|multimon|lan-on|lan-off>" >&2; exit 64 ;;
     esac
 
 # Gerenciar receptor de webcam e microfone remoto (MediaMTX + webcam-receiver). Opções: status | up | down | boot-on | boot-off | setup [win_ip]
@@ -246,7 +246,7 @@ webcam ACTION="" *ARGS:
         [[ -x "$BIN" ]] || BIN="./files/system/usr/bin/webcam-receiver"
         "$BIN" "$WIN_IP"
         ;;
-    *) echo "Uso: ujust webcam <status|up|down|boot-on|boot-off|setup [win_ip]>" >&2; exit 2 ;;
+    *) echo "Uso: ujust webcam <status|up|down|boot-on|boot-off|setup [win_ip]>" >&2; exit 64 ;;
     esac
 
 # Gerenciar RustDesk (acesso remoto). Opções: status | up | down | boot-on | boot-off
@@ -300,7 +300,7 @@ rustdesk ACTION="":
         systemctl --user disable rustdesk.service || true
         echo "🔌 RustDesk removido do boot."
         ;;
-    *) echo "Uso: ujust rustdesk <status|up|down|boot-on|boot-off>" >&2; exit 2 ;;
+    *) echo "Uso: ujust rustdesk <status|up|down|boot-on|boot-off>" >&2; exit 64 ;;
     esac
 
 # Gerenciar Apache Guacamole (:61392). Opções: status | up | down
@@ -336,7 +336,7 @@ guacamole ACTION="":
         podman stop guacamole-desktop 2>/dev/null || true
         echo "🛑 Guacamole desativado."
         ;;
-    *) echo "Uso: ujust guacamole <status|up|down>" >&2; exit 2 ;;
+    *) echo "Uso: ujust guacamole <status|up|down>" >&2; exit 64 ;;
     esac
 
 # Check Wake-on-LAN (WoL) and background idle inhibitor status
@@ -525,10 +525,10 @@ code ACTION="" *ARGS:
             systemctl --user daemon-reload
             systemctl --user start "ide-tunnel@$NAME.service"
             ;;
-        *) echo "Uso: ujust code tunnel <up|down|boot-on|boot-off|auth> [code|code-insiders]" >&2; exit 2 ;;
+        *) echo "Uso: ujust code tunnel <up|down|boot-on|boot-off|auth> [code|code-insiders]" >&2; exit 64 ;;
         esac
         ;;
-    *) echo "Uso: ujust code <status|up|down|password|boot-on|boot-off|setup|tunnel>" >&2; exit 2 ;;
+    *) echo "Uso: ujust code <status|up|down|password|boot-on|boot-off|setup|tunnel>" >&2; exit 64 ;;
     esac
 
 # Show or switch Dell G15 chassis power profile (no root needed)
@@ -695,5 +695,5 @@ gpu-unlock ACTION="" *ARGS:
         sudo rm -rf /etc/gpu-unlock
         echo "Done. Takes effect after next boot."
         ;;
-    *) echo "Uso: ujust gpu-unlock <status|setup [fw_dir] [pci]|bench [n]|remove>" >&2; exit 2 ;;
+    *) echo "Uso: ujust gpu-unlock <status|setup [fw_dir] [pci]|bench [n]|remove>" >&2; exit 64 ;;
     esac
