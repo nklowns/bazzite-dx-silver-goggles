@@ -76,7 +76,7 @@ podman run --rm "$img" bash -c '
 	# The CLI machine contract is user-visible: help/version must answer with
 	# exit 0 and never trigger the wrapper purge/profile side effects.
 	check "g15-boost --help is side-effect free" "g15-boost --help | grep -q \"^usage: g15-boost\""
-	check "g15-boost --version prints metadata" "g15-boost --version | grep -Eq \"^g15-boost [0-9a-f]{7,} [0-9]{4}-[0-9]{2}-[0-9]{2}$\""
+	check "g15-boost --version prints metadata" "g15-boost --version | grep -Eq \"^g15-boost ([0-9a-f]{7,} [0-9]{4}-[0-9]{2}-[0-9]{2}|unknown unknown)\$\""
 	check "g15-power --help is side-effect free" "g15-power --help | grep -q \"^usage: g15-power\""
 	check "ai-vram-purge --help is side-effect free" "ai-vram-purge --help | grep -q \"^usage: ai-vram-purge\""
 

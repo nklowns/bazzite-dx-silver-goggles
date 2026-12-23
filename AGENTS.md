@@ -312,7 +312,8 @@ The Agent Mesh integrates privacy-respecting search, web intelligence, and headl
 ### Scripting Conventions
 
 - Shell scripts must pass `shellcheck` (`just lint`); format with `shfmt` (`just format`).
-- Image entry scripts follow the standard CLI contract (sysexits(3)):
+- Image entry scripts follow the standard CLI contract (sysexits(3)) documented in
+  `docs/CLI-CONTRACT.md`:
   `-h`/`--help` prints usage to stdout and exits 0 without touching the host; `--version` prints
   `<name> <short-sha> <date>` (from `/usr/share/ublue-os/silver-goggles/build-info`, written at build
   time) and exits 0; usage errors exit 64 (`EX_USAGE`); missing host dependencies exit 69
