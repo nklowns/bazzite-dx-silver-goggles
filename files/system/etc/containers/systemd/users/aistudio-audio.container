@@ -30,7 +30,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/debpalash/voicestudio:0.6.2@sha256:004e24632d7ecf18654f4dae8d773ee070a52868dc799cb856dc53744da395d5
+Image=ghcr.io/debpalash/voicestudio:0.6.3@sha256:c6b440cbae5556eb8a249246a6b68ec6e4aad79462e7c7410c78db9460bdcfc6
 ContainerName=aistudio_audio
 # Fixed hostname: the secret store derives its key from "<hostname>::<user>"
 # when /etc/machine-id is empty, so a changing hostname invalidates saved tokens.
