@@ -120,11 +120,26 @@ audit ACTION="":
         [[ "$unknown" -eq 0 ]] || echo "  Para ver processos de root: sudo ujust audit ports"
         echo
         echo "=== Endpoints publicados no tailnet ==="
-        if [[ -x /usr/libexec/bazzite-dx-serve ]]; then
-            local port
-            for port in 61337 61380 61384 61385 61386 61387 61389 61390 61392 61395; do
-                printf '  %-6s %s\n' "$port" "$(/usr/libexec/bazzite-dx-serve status "$port" 2>/dev/null || echo 'erro')"
-            done
+        if command -v tailscale >/dev/null 2>&1; then
+            local serve_json
+            serve_json="$(tailscale serve status --json 2>/dev/null || true)"
+            if [[ -n "$serve_json" ]]; then
+                while IFS=$'\t' read -r hostport proxy; do
+                    [[ -n "$hostport" ]] || continue
+                    local port="${hostport##*:}" note
+                    case "$port" in
+                        613[0-9][0-9]) note="faixa DX" ;;
+                        6767) note="Paseo (tailnet)" ;;
+                        614[0-9][0-9]) note="fora da faixa da imagem (projeto)" ;;
+                        *) note="fora da faixa DX" ;;
+                    esac
+                    printf '  %-6s %-32s %s\n' "$port" "$proxy" "$note"
+                done < <(jq -r 'to_entries[] | "\(.key)\t\(.value.Handlers["/"].Proxy // .value.Handlers["/"].Path // "?")"' <<<"$serve_json" 2>/dev/null | sort -n -t: -k2,2)
+            else
+                echo "  (nenhum endpoint público ou tailscale indisponível)"
+            fi
+        else
+            echo "  (tailscale CLI ausente)"
         fi
     }
 
