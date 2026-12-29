@@ -17,7 +17,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/cameronrye/openzim-mcp:3.5.2@sha256:ea83df75302fb2f6bba56cfa5e066c4914fcdafde2a005d11d0f3f45a2d6a6e6
+Image=ghcr.io/cameronrye/openzim-mcp:3.5.3@sha256:b756be3cd77640dd2f5933987a821c3abae19cb95b8980d73d3b0795711855a0
 ContainerName=kb_openzim_mcp
 Network=dx-stack.network
 NetworkAlias=openzim-mcp
