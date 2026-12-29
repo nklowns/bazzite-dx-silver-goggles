@@ -273,10 +273,12 @@ mesh ACTION="" *ARGS:
             err "Lightpanda wrapper missing LIGHTPANDA_DISABLE_TELEMETRY=true"
         fi
 
-        if systemctl --user cat mesh-warp.service 2>/dev/null | grep -q 'RuntimeMaxSec=1800'; then
-            pass "mesh-warp.service loaded with 30m auto-sleep (RuntimeMaxSec=1800)"
+        if systemctl --user cat mesh-warp.service 2>/dev/null | grep -q 'Wants=mesh-warp-sleep.timer' \
+            && systemctl --user cat mesh-warp.service 2>/dev/null | grep -q 'SuccessExitStatus=137' \
+            && systemctl --user cat mesh-warp-sleep.timer 2>/dev/null | grep -q 'OnActiveSec=1800'; then
+            pass "mesh-warp.service auto-sleep wired (mesh-warp-sleep.timer, OnActiveSec=1800, clean stop)"
         else
-            err "mesh-warp.service missing RuntimeMaxSec=1800"
+            err "mesh-warp.service missing mesh-warp-sleep.timer auto-sleep wiring"
         fi
 
         if systemctl --user is-active --quiet mesh-recoll.service; then

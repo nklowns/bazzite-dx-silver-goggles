@@ -1,0 +1,10 @@
+[Unit]
+Description=Auto-sleep timer for mesh-warp (30 minutes)
+# Pulled in by mesh-warp.service (Wants=); stops itself whenever mesh-warp stops
+# or fails (BindsTo=) so a stale countdown can never leak into the next start.
+BindsTo=mesh-warp.service
+
+[Timer]
+OnActiveSec=1800
+AccuracySec=1min
+Unit=mesh-warp-sleep.service

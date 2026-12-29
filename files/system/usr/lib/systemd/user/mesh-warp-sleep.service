@@ -1,0 +1,9 @@
+[Unit]
+Description=Stop mesh-warp after its 30-minute auto-sleep
+After=mesh-warp.service
+
+[Service]
+Type=oneshot
+# An external stop lets podman tear the container down and leaves the unit
+# inactive/success; RuntimeMaxSec= would mark it failed with Result=timeout.
+ExecStart=/usr/bin/systemctl --user stop mesh-warp.service

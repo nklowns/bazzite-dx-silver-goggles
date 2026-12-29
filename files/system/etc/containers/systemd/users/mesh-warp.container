@@ -14,6 +14,9 @@
 Description=Cloudflare WARP Egress Proxy (Agent Mesh, opt-in)
 StartLimitIntervalSec=300
 StartLimitBurst=5
+# Starts the 30m auto-sleep countdown alongside the container (no [Install] on
+# the timer, so cold-boot cost stays zero).
+Wants=mesh-warp-sleep.timer
 
 [Container]
 Image=docker.io/caomingjun/warp:latest@sha256:2b76b41a3d46775f6b641d1d7ed0f3e048b52052874b019b4b7cd94825805e6d
@@ -58,8 +61,14 @@ HealthOnFailure=kill
 
 [Service]
 # On-demand auto-sleep after 30 minutes to keep idle RAM at zero.
-# Restart=no ensures RuntimeMaxSec stops cleanly without restarting in a loop;
-# mesh-search wakes mesh-warp.service automatically (~2s) on the next failover.
-RuntimeMaxSec=1800
+# Do not use RuntimeMaxSec=: systemd always records Result=timeout on expiry
+# (and podman's 10s stop then SIGKILLs the container, exit 137), leaving the
+# unit failed. mesh-warp-sleep.timer (Wants= above) issues a normal
+# `systemctl --user stop` instead, so the unit ends cleanly inactive.
+# Restart=no keeps that stop final; mesh-search wakes mesh-warp.service
+# automatically (~2s) on the next failover.
+# The warp image's PID 1 does not forward SIGTERM, so podman escalates to
+# SIGKILL after 10s and `podman run` exits 137; treat that as a clean stop.
 Restart=no
+SuccessExitStatus=137
 TimeoutStartSec=120
