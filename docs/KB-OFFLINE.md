@@ -10,7 +10,7 @@ consolida o que está medido; cada peça tem seu próprio comentário no Quadlet
 
 | serviço | porta (loopback) | imagem | função |
 |---|---|---|---|
-| `kb-chat` | `61380` | `open-webui:v0.14.0` (standard) | chat + ChromaDB + tools (`openzim`, `recoll`, `sovereign_research_mesh`) |
+| `kb-chat` | `61380` | `open-webui:v0.14.3` (standard) | chat + ChromaDB + tools (`openzim`, `recoll`, `sovereign_research_mesh`) |
 | `kb-kiwix` | `61381` | `kiwix-serve:3.8.2` | servidor ZIM (`--library --monitorLibrary`) |
 | `kb-maps` | `61382` | `martin:2.1.0` | PMTiles vetoriais + estilo/fontes offline (WebUI) |
 | `kb-openzim-mcp` | `61388` | `openzim-mcp` | busca full-text nos ZIMs via MCP, `local-only` |
