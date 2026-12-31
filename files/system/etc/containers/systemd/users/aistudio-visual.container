@@ -7,7 +7,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=docker.io/yanwk/comfyui-boot:cu134-slim@sha256:c0d2f81004cd823420c8cae77d0ffbdcdd29ccddb02caf9991e779d50e27cb04
+Image=docker.io/yanwk/comfyui-boot:cu134-slim@sha256:bc66e1044f3688c0b7d6df225a6c1b581d7a622e5639c649eb8183fe566965b3
 ContainerName=aistudio_visual
 Network=dx-stack.network
 NetworkAlias=aistudio-visual
