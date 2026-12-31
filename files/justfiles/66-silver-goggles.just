@@ -661,7 +661,17 @@ gpu-unlock ACTION="" *ARGS:
         while read -r _ name; do sudo install -m 644 "$fw_dir/$name" "$FW/"; done <"$MANIFEST"
         sudo rpm-ostree initramfs --disable 2>/dev/null || true
         sudo rpm-ostree initramfs-etc --track=/etc/gpu-unlock
-        sudo rpm-ostree kargs --append-if-missing="firmware_class.path=/etc/gpu-unlock/fw" --append-if-missing="gpu_unlock.targets=$pci"
+        # s2idle with S0ix PM powers the dGPU off; the pinned gpu_unlock resume
+        # path then fails at the Falcon booter (-EIO) and leaves the GPU in
+        # "GPU requires reset", taking HDMI/DP down with it. Keep the dGPU
+        # powered across s2idle (resume sees the selectors intact), and disable
+        # the resume re-unlock as a fallback so a real power loss cannot wedge
+        # the card (BF16 gain is lost until the next boot, display survives).
+        sudo rpm-ostree kargs \
+            --append-if-missing="firmware_class.path=/etc/gpu-unlock/fw" \
+            --append-if-missing="gpu_unlock.targets=$pci" \
+            --append-if-missing="gpu_unlock.resume=0" \
+            --append-if-missing="nvidia.NVreg_EnableS0ixPowerManagement=0"
         echo "Staged. Poweroff (cold boot) and power on. Rollback: ujust gpu-unlock remove"
         ;;
     bench)
@@ -688,7 +698,7 @@ gpu-unlock ACTION="" *ARGS:
             || { echo "Bench failed: it needs CDI (nvidia-container-toolkit) and a working driver." >&2; exit 1; }
         ;;
     remove)
-        for karg in $(rpm-ostree kargs | tr ' ' '\n' | grep -E '^(gpu_unlock\.targets|firmware_class\.path)='); do
+        for karg in $(rpm-ostree kargs | tr ' ' '\n' | grep -E '^(gpu_unlock\.targets|firmware_class\.path|gpu_unlock\.resume|nvidia\.NVreg_EnableS0ixPowerManagement)='); do
             sudo rpm-ostree kargs --delete="$karg"
         done
         sudo rpm-ostree initramfs-etc --untrack=/etc/gpu-unlock || true

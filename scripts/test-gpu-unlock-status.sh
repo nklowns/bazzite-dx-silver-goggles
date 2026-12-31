@@ -28,6 +28,7 @@ for name in "${fw_files[@]}"; do
 done
 
 printf '%s\n' 'ro quiet gpu_unlock.targets=0000:01:00.0 firmware_class.path=/etc/gpu-unlock/fw' >"$tmp/cmdline"
+printf '%s\n' 'ro quiet gpu_unlock.targets=0000:01:00.0 firmware_class.path=/etc/gpu-unlock/fw gpu_unlock.resume=0 nvidia.NVreg_EnableS0ixPowerManagement=0' >"$tmp/cmdline-mitigated"
 printf '%s\n' 'ro quiet quiet' >"$tmp/cmdline-empty"
 cat >"$tmp/build-info" <<'EOF'
 IMAGE_VERSION=45.20261223.20261223
@@ -131,6 +132,9 @@ echo "Running hermetic gpu-unlock-status tests..."
 expect "not configured exits 0" 0 "not configured" "$tmp/cmdline-empty" ""
 expect "healthy host exits 0" 0 "VERDICT: OK" "$tmp/cmdline" ""
 expect "healthy host still prints the mokutil section" 0 "key:         enrolled" "$tmp/cmdline" ""
+expect "missing suspend mitigation is reported" 0 "mitigation NOT active" "$tmp/cmdline" ""
+expect "active suspend mitigation is reported" 0 "mitigation active (S0ix off, resume re-unlock off)" "$tmp/cmdline-mitigated" ""
+expect "mitigated host still exits 0" 0 "VERDICT: OK" "$tmp/cmdline-mitigated" ""
 expect "module missing exits 65" 65 "NOT loaded" "$tmp/cmdline" "" MOCK_NO_MODULE=1
 expect "no unlock line this boot exits 65" 65 "NO 'gpu_unlock: unlocked' line" "$tmp/cmdline" "" MOCK_NO_UNLOCK=1
 expect "initramfs-etc untracked exits 65" 65 "NOT tracked" "$tmp/cmdline" "" MOCK_NO_TRACK=1

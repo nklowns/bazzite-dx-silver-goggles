@@ -121,7 +121,7 @@ ujust gpu-unlock remove        # desfaz kargs e overlay
 | `firmware: MISSING` | `/etc/gpu-unlock` ausente ou overlay não aplicado | `ujust gpu-unlock setup` |
 | `initramfs: NOT tracked` | `rpm-ostree initramfs --enable` reativado, ou deploy migrado para bootc | re-track; ver seção bootc |
 | gain desaparece após idle/suspend | RTD3 desligou a dGPU; em `s2idle`, S0ix também desliga | conferir `/proc/driver/nvidia/gpus/*/power`; se a tela externa/HDMI caiu junto, ver Suspend/resume |
-| HDMI/DP externo some após suspender; `nvidia-smi` diz `GPU requires reset` | resume do `gpu_unlock` falhou no booter antes do `nvidia` | reiniciar o host; ver Suspend/resume |
+| HDMI/DP externo some após suspender; `nvidia-smi` diz `GPU requires reset` | resume do `gpu_unlock` falhou no booter antes do `nvidia` | reiniciar o host; reaplicar `ujust gpu-unlock setup` para ativar a mitigação; ver Suspend/resume |
 
 ## Suspend/resume — limitação conhecida (Dell G15 + driver 620.85.02)
 
@@ -148,21 +148,38 @@ reaplicados. Antes de reiniciar, `nvidia-smi --query-gpu=temperature.gpu,display
 --format=csv` mostra `[GPU requires reset]`/`N/A` — o `gpu-unlock-status` pode
 continuar dizendo `unlocked` porque só verifica a linha do log do boot.
 
-**Política atual do host:** não suspender (`s2idle`) enquanto esta combinação
-estiver ativa; usar shutdown/reboot ou bloquear a suspensão. Isso é uma
-limitação do resume do `gpu_unlock` neste driver, não do cabo/porta HDMI.
-Upstream relacionado: [issue #43](https://github.com/Zagitta/gpu-unlock/issues/43),
-[issue #311](https://github.com/Zagitta/gpu-unlock/issues/311),
-[issue #230](https://github.com/Zagitta/gpu-unlock/issues/230) e o PR aberto
-[#404](https://github.com/Zagitta/gpu-unlock/pull/404). O 3.0.0-beta menciona
-correções de resume/runtime PM, mas removeu os IDs GA106M (ver "Por que o pin
-está congelado").
+**Mitigação no `ujust gpu-unlock setup`:** o setup agora acrescenta dois kargs
+(removidos pelo `remove`):
 
-Mitigações possíveis (avaliadas, **não** configuradas por decisão do dono):
-`NVreg_EnableS0ixPowerManagement=0` (mantém a dGPU alimentada no `s2idle`,
-evitando o reset dos seletores, ao custo de mais bateria dormindo) e
-`gpu_unlock.resume=0` (fallback que evita o wedge, mas perde o ganho BF16 até o
-próximo reboot se a dGPU realmente perder energia).
+- `nvidia.NVreg_EnableS0ixPowerManagement=0` — mantém a dGPU alimentada no
+  `s2idle`; os seletores não são resetados e o resume não reexecuta a transação
+  que falha no booter. Custo: a dGPU não desliga na suspensão (mais consumo na
+  bateria dormindo; `NVreg_DynamicPowerManagement=0x02` do Bazzite continua
+  valendo). O karg vence o `options nvidia ... =1` de
+  `/usr/lib/modprobe.d/nvidia-power.conf` porque o `modprobe`/`kmod` anexa as
+  opções de `/proc/cmdline` depois das de `modprobe.d`.
+- `gpu_unlock.resume=0` — fallback: se a dGPU perder energia mesmo assim, o
+  módulo não tenta re-unlock no `PM_POST_SUSPEND`; o resume do `nvidia` segue
+  normal e HDMI/DP continuam funcionando, mas o ganho BF16 só volta no próximo
+  boot.
+
+O `ujust gpu-unlock status` mostra `suspend: mitigation active (S0ix off,
+resume re-unlock off)` quando os dois kargs estão no boot atual. Ainda é preciso
+**rodar de novo `ujust gpu-unlock setup` + cold boot** em hosts já configurados
+para aplicar os kargs novos, e validar um ciclo real de suspend/resume depois
+disso. Sem a mitigação (ou antes de reaplicar o setup), a política segue: não
+suspender (`s2idle`); isso é uma limitação do resume do `gpu_unlock` neste
+driver, não do cabo/porta HDMI. Upstream relacionado:
+https://github.com/Zagitta/gpu-unlock/issues/426 (este caso),
+https://github.com/Zagitta/gpu-unlock/issues/43,
+https://github.com/Zagitta/gpu-unlock/issues/311,
+https://github.com/Zagitta/gpu-unlock/issues/230 e o PR aberto
+https://github.com/Zagitta/gpu-unlock/pull/404. O 3.0.0-beta menciona
+correções de resume/runtime PM, mas removeu os IDs GA106M (ver "Por que o pin
+está congelado"). O PR #404 (segurar runtime PM) não resolve este caso sozinho:
+ele evita o D3 durante o uso, mas o wedge acontece no resume do `s2idle` antes
+do `nvidia`; portar o resume do 3.0.0-beta exigiria readicionar os IDs GA106M
+em `recipes.c` e não é um bump de pin.
 
 ## Riscos conhecidos
 
@@ -208,6 +225,7 @@ uso local, não redistribuição, então isso nunca entra no GHCR.
 
 - Upstream: <https://github.com/Zagitta/gpu-unlock>
 - Medição A/B desta máquina: <https://github.com/Zagitta/gpu-unlock/issues/86>
+- Falha de resume neste host: <https://github.com/Zagitta/gpu-unlock/issues/426>
 - Regressão GA106M: #212, #312, #329; alternativa #394
 - `bootc` e initramfs: <https://bootc.dev/bootc/bootc-initramfs.7.html>
 - `rpm-ostree` initramfs-etc: `man rpm-ostree`
