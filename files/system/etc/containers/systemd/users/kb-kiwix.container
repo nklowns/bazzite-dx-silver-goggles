@@ -41,4 +41,6 @@ Notify=healthy
 
 [Service]
 Restart=on-failure
+# podman stop exits 143 on SIGTERM; treat as clean exit so stop doesn't leave the unit failed.
+SuccessExitStatus=143
 TimeoutStartSec=120
