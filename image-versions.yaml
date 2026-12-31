@@ -12,5 +12,5 @@
 images:
   - name: bazzite-nvidia
     image: ghcr.io/ublue-os/bazzite-nvidia-open
-    tag: 45.20261221
-    digest: sha256:04f56e1b3dea820a3d93a9c7f592b706a4f8ad8d0a41c1fab4888ab282c15746
+    tag: 45.20261228
+    digest: sha256:22d8a4bc6d149ea6711afb3ff70bb9cbaf3a6b72c884d729040f15e11d455d27
