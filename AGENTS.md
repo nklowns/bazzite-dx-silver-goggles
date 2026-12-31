@@ -66,7 +66,7 @@ This is a developer workstation — arbitrary projects spin up arbitrary dev ser
 | :--- | :--- | :--- |
 | code-server | `61337` | `https://<tailscale-fqdn>:61337` (`ujust code-up`) |
 | Open WebUI (`kb-chat`) | `61380` | `https://<tailscale-fqdn>:61380` (`ujust kb up chat` / `ujust kb remote on chat`) — Local Chat, ChromaDB RAG, OpenZIM MCP (`http://openzim-mcp:8000/mcp`), SearXNG web search & optional VoiceStudio TTS/STT backed by `llama-swap` (`ENABLE_OLLAMA_API=false`) |
-| Kiwix Serve (`kb-kiwix`) | `61381` | `https://<tailscale-fqdn>:61381` (`ujust kb up kiwix` / `ujust kb remote on kiwix`) — Offline ZIM knowledge server (`/var/srv/kb/zim`, `--monitorLibrary`) |
+| Kiwix Serve (`kb-kiwix`) | `61381` | `https://<tailscale-fqdn>:61381` (`ujust kb up kiwix` / `ujust kb remote on kiwix`) — Offline ZIM knowledge server (`/var/srv/kb/zim`, directory scan) |
 | MapLibre Martin (`kb-maps`) | `61382` | `https://<tailscale-fqdn>:61382` (`ujust kb up maps` / `ujust kb remote on maps`) — Offline PMTiles/MBTiles vector & raster tile server (`/var/srv/kb/maps`) |
 | llama-swap (llama.cpp CUDA) | `61383` | never — no authentication. Vane, Open WebUI, Audio Studio and user-space services reach it over the container network (`http://llama:8080`), not this port (`ujust llama up`) |
 | AI Studio Visual (ComfyUI) | `61384` | `https://<tailscale-fqdn>:61384` (`ujust visual up` / `ujust visual remote on`) — image-backed ComfyUI studio with persistent models, custom nodes and user data |

@@ -16,7 +16,6 @@ udev_kbd="${repo_root}/files/system/usr/bin/udev-keyboard-handler"
 webcam="${repo_root}/files/system/usr/bin/webcam-receiver"
 bling_check="${repo_root}/files/system/usr/bin/bling-check"
 g15_status="${repo_root}/files/system/usr/bin/g15-status"
-kb_library_sync="${repo_root}/files/system/usr/libexec/kb-library-sync"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -122,10 +121,6 @@ run_contract "bling-check unexpected arg exits 64" 64 stderr '^usage: bling-chec
 run_contract "g15-status --help prints usage" 0 stdout '^usage: g15-status' "$g15_status" --help
 run_contract "g15-status --version prints metadata" 0 stdout '^g15-status 0123456 2026-12-23$' "$g15_status" --version
 run_contract "g15-status unexpected arg exits 64" 64 stderr '^usage: g15-status' "$g15_status" --bogus
-
-run_contract "kb-library-sync --help prints usage" 0 stdout '^usage: kb-library-sync' "$kb_library_sync" --help
-run_contract "kb-library-sync --version prints metadata" 0 stdout '^kb-library-sync 0123456 2026-12-23$' "$kb_library_sync" --version
-run_contract "kb-library-sync unexpected arg exits 64" 64 stderr '^usage: kb-library-sync' "$kb_library_sync" --bogus
 
 # llama-models-fetch data/environment errors use sysexits too.
 missing_catalog_rc=0

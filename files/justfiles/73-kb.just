@@ -17,8 +17,6 @@ kb ACTION="" *ARGS:
     [[ -x "$ZIM_FETCH" ]] || ZIM_FETCH="{{ justfile_directory() }}/../system/usr/bin/kb-zim-fetch"
     MAPS_FETCH="/usr/bin/kb-maps-fetch"
     [[ -x "$MAPS_FETCH" ]] || MAPS_FETCH="{{ justfile_directory() }}/../system/usr/bin/kb-maps-fetch"
-    KB_LIBRARY_SYNC="/usr/libexec/kb-library-sync"
-    [[ -x "$KB_LIBRARY_SYNC" ]] || KB_LIBRARY_SYNC="{{ justfile_directory() }}/../system/usr/libexec/kb-library-sync"
     ZIM_DIR="/var/srv/kb/zim"
     MAPS_DIR="/var/srv/kb/maps"
     OPT="{{ ACTION }}"
@@ -80,7 +78,16 @@ kb ACTION="" *ARGS:
         fi
         ;;
     zim-sync)
-        "$KB_LIBRARY_SYNC"
+        if [[ ! -d "$ZIM_DIR" ]]; then
+            echo "❌ $ZIM_DIR não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
+            exit 69
+        fi
+        if systemctl --user is-active --quiet kb-kiwix.service 2>/dev/null; then
+            systemctl --user restart kb-kiwix.service
+            echo "🔄 kb-kiwix reiniciado para escanear os ZIMs em $ZIM_DIR."
+        else
+            echo "ℹ️  kb-kiwix não está ativo; ele escaneia $ZIM_DIR ao iniciar (ujust kb up kiwix)."
+        fi
         ;;
     zim-fetch)
         if [[ ! -d "$ZIM_DIR" ]]; then
@@ -88,7 +95,7 @@ kb ACTION="" *ARGS:
             exit 1
         fi
         "$ZIM_FETCH" "$@"
-        # Rebuild the OPDS library automatically unless this was a listing/search/dry-run
+        # Restart kb-kiwix to rescan the ZIM directory unless this was a listing/search/dry-run
         if [[ $# -gt 0 && "$1" != "--presets" && "$1" != "--search" && "$1" != "-h" && "$1" != "--help" && " $* " != *" --dry-run "* ]]; then
             ujust kb zim-sync
         fi
@@ -127,10 +134,10 @@ kb ACTION="" *ARGS:
         ts="$(date +%Y%m%d-%H%M%S)"
         if command -v zstd >/dev/null 2>&1; then
             archive="$dest_dir/kb-state-${ts}.tar.zst"
-            tar --zstd -cf "$archive" -C /var/srv/kb chat zim/library.xml 2>/dev/null || tar --zstd -cf "$archive" -C /var/srv/kb chat
+            tar --zstd -cf "$archive" -C /var/srv/kb chat
         else
             archive="$dest_dir/kb-state-${ts}.tar.gz"
-            tar -czf "$archive" -C /var/srv/kb chat zim/library.xml 2>/dev/null || tar -czf "$archive" -C /var/srv/kb chat
+            tar -czf "$archive" -C /var/srv/kb chat
         fi
         chmod 0600 "$archive"
         echo "✅ Backup enxuto salvo em $archive ($(du -h "$archive" | cut -f1)) — ZIMs/PMTiles excluídos (CACHEDIR.TAG)."

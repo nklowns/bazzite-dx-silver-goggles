@@ -11,7 +11,7 @@ consolida o que está medido; cada peça tem seu próprio comentário no Quadlet
 | serviço | porta (loopback) | imagem | função |
 |---|---|---|---|
 | `kb-chat` | `61380` | `open-webui:v0.14.3` (standard) | chat + ChromaDB + tools (`openzim`, `recoll`, `sovereign_research_mesh`) |
-| `kb-kiwix` | `61381` | `kiwix-serve:4.0.0` | servidor ZIM (OPDS via `--library --monitorLibrary`) |
+| `kb-kiwix` | `61381` | `kiwix-serve:4.0.0` | servidor ZIM (diretório `/data`, scan recursivo) |
 | `kb-maps` | `61382` | `martin:2.1.0` | PMTiles vetoriais + estilo/fontes offline (WebUI) |
 | `kb-openzim-mcp` | `61388` | `openzim-mcp` | busca full-text nos ZIMs via MCP, `local-only` |
 | `mesh-recoll` | `61389` | `recoll-webui` | índice Xapian dos workspaces, consumido por `recoll_local_search` |
@@ -95,27 +95,17 @@ verificação, é ruído verde.
 | comando | efeito |
 |---|---|
 | `ujust kb zim-fetch <preset>` | presets curados (`wiki-pt-mini`, `archwiki`, `mdn`, `python`, …) ou busca no OPDS `library.kiwix.org` |
-| `ujust kb zim-update [--dry-run]` | revalida os 15 ZIMs contra o OPDS e re-sincroniza a `library.xml` |
-| `ujust kb zim-sync` | regenera `/var/srv/kb/zim/library.xml` em formato OPDS via `kb-library-sync`/`kiwix-manage` (o Kiwix recarrega sozinho via `--monitorLibrary`) |
+| `ujust kb zim-update [--dry-run]` | revalida os 15 ZIMs contra o OPDS e aplica via `zim-sync` |
+| `ujust kb zim-sync` | reinicia o `kb-kiwix` para rescanear `/var/srv/kb/zim` (Kiwix 4 serve o diretório direto) |
 | `ujust kb maps-fetch <preset\|--bbox …\|url>` | extrai região de PMTiles por HTTP Range (Protomaps daily), reinicia o Martin |
-| `ujust kb backup [dest]` | tarball enxuto (`zstd` se houver) de `chat` + `library.xml`; ZIMs/PMTiles ficam fora |
+| `ujust kb backup [dest]` | tarball enxuto (`zstd` se houver) de `chat`; ZIMs/PMTiles ficam fora |
 
 O kit atual é "vital de pegada mínima": 12 DevDocs compactos (~29 MiB) + 3
 referências grandes, ~2,3 GiB no total — ~1,2% de `/var`, que precisa manter
 10–15% de folga.
 
-O Kiwix 4 removeu o formato XML legado de biblioteca; `library.xml` agora é um
-feed OPDS gerado por `kiwix-manage` (via `/usr/libexec/kb-library-sync`). Um host
-que ainda tenha o XML antigo é migrado automaticamente antes de `kb-kiwix`
-subir (`ujust kb up`) ou por `ujust kb zim-sync`.
-
 ## 6. Armadilhas registradas
 
-- **Kiwix 4 não lê o `library.xml` legado.** O formato antigo
-  (`<library version="1.0">`) faz `kiwix-serve` sair com erro; o seed do
-  `tmpfiles.d` e o `dx-svc` já usam OPDS, e `kb-library-sync` reconstrói o
-  arquivo a partir dos ZIMs quando detecta o formato antigo. Não volte a semear
-  `<library>` manualmente.
 - **Healthcheck de porta não é readiness.** Vale para tor (circuito) e para
   qualquer serviço cujo consumidor valida algo além do socket.
 - **`After=` só ordena de verdade quando a unidade é `notify`.** Sem
