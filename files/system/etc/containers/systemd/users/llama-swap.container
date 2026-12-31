@@ -28,7 +28,7 @@ StartLimitBurst=5
 # `vNNN-cuda-bNNNNN` tags are rebuilt in place and the old digest, left untagged, is removed by the
 # package cleanup, so a digest pin eventually answers `manifest unknown`. `unified-cuda13-NNN` is
 # minted once per llama-swap release from that release's floating tag; CUDA 13.3, sm_75..sm_120.
-Image=ghcr.io/mostlygeek/llama-swap:unified-cuda13-285@sha256:a0e3f57e62a6ef85f3e46f214d8b5070ed3bb22a985c75bfbfb74536040351c4
+Image=ghcr.io/mostlygeek/llama-swap:unified-cuda13-287@sha256:001d58189673152fa55cb3ec5dbe9376adb05ab81b22f5f1a94eebd8dfbf74a4
 
 # The image keeps binaries in /usr/local/bin and its config default at
 # /etc/llama-swap/config/config.yaml; /app is empty. Link the path the plug interface promises and
