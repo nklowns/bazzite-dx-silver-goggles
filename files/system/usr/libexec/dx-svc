@@ -405,8 +405,18 @@ _pre_start_hook() {
 			echo "❌ /var/srv/kb/zim não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
 			return "$DX_EX_UNAVAILABLE"
 		fi
-		if [[ ! -f /var/srv/kb/zim/library.xml ]]; then
-			printf '<library version="1.0"></library>\n' >/var/srv/kb/zim/library.xml
+		local kb_lib=/var/srv/kb/zim/library.xml kb_lib_ok=false kb_sync
+		if [[ -f "$kb_lib" ]] && grep -q '<feed' "$kb_lib" 2>/dev/null &&
+			! grep -Eq '<library[ >]' "$kb_lib" 2>/dev/null; then
+			kb_lib_ok=true
+		fi
+		if [[ "$kb_lib_ok" != true ]]; then
+			kb_sync="${DX_SVC_KB_LIBRARY_SYNC:-$(dirname "$CLI_LIB")/kb-library-sync}"
+			if [[ ! -x "$kb_sync" ]]; then
+				echo "❌ kb-library-sync não encontrado em $kb_sync — não é possível migrar library.xml para OPDS (Kiwix 4+)." >&2
+				return "$DX_EX_UNAVAILABLE"
+			fi
+			"$kb_sync" || return $?
 		fi
 		;;
 	kb-maps)

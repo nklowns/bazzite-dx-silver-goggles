@@ -56,6 +56,7 @@ In-contract scripts:
 - `/usr/libexec/bazzite-dx-serve`
 - `/usr/libexec/dx-svc`
 - `/usr/libexec/gpu-unlock-status`
+- `/usr/libexec/kb-library-sync`
 
 `ujust` recipes use 64 for invalid actions/usage errors and print help with 0.
 

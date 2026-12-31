@@ -17,6 +17,8 @@ kb ACTION="" *ARGS:
     [[ -x "$ZIM_FETCH" ]] || ZIM_FETCH="{{ justfile_directory() }}/../system/usr/bin/kb-zim-fetch"
     MAPS_FETCH="/usr/bin/kb-maps-fetch"
     [[ -x "$MAPS_FETCH" ]] || MAPS_FETCH="{{ justfile_directory() }}/../system/usr/bin/kb-maps-fetch"
+    KB_LIBRARY_SYNC="/usr/libexec/kb-library-sync"
+    [[ -x "$KB_LIBRARY_SYNC" ]] || KB_LIBRARY_SYNC="{{ justfile_directory() }}/../system/usr/libexec/kb-library-sync"
     ZIM_DIR="/var/srv/kb/zim"
     MAPS_DIR="/var/srv/kb/maps"
     OPT="{{ ACTION }}"
@@ -78,33 +80,7 @@ kb ACTION="" *ARGS:
         fi
         ;;
     zim-sync)
-        if [[ ! -d "$ZIM_DIR" ]]; then
-            echo "❌ $ZIM_DIR não existe — verifique: systemctl status bazzite-dx-groups.service" >&2
-            exit 1
-        fi
-        UNIT_FILE="/etc/containers/systemd/users/kb-kiwix.container"
-        [[ -f "$UNIT_FILE" ]] || UNIT_FILE="{{ justfile_directory() }}/../system/etc/containers/systemd/users/kb-kiwix.container"
-        KIWIX_IMG="$(grep -m1 '^Image=' "$UNIT_FILE" | cut -d= -f2-)"
-        shopt -s nullglob
-        zims=("$ZIM_DIR"/*.zim)
-        tmp_lib="$ZIM_DIR/.library.xml.tmp"
-        rm -f "$tmp_lib"
-        if [[ ${#zims[@]} -eq 0 ]]; then
-            printf '<library version="1.0"></library>\n' > "$tmp_lib"
-            mv -f "$tmp_lib" "$ZIM_DIR/library.xml"
-            echo "📚 library.xml atualizado (0 arquivos .zim em $ZIM_DIR)."
-        else
-            args=()
-            for z in "${zims[@]}"; do
-                args+=("/data/$(basename "$z")")
-            done
-            podman run --rm --user 0:0 --entrypoint kiwix-manage \
-                -v "$ZIM_DIR:/data:rw" \
-                "$KIWIX_IMG" \
-                /data/.library.xml.tmp add "${args[@]}"
-            mv -f "$tmp_lib" "$ZIM_DIR/library.xml"
-            echo "📚 library.xml atualizado com ${#zims[@]} arquivo(s) .zim (kiwix-serve recarrega via --monitorLibrary)."
-        fi
+        "$KB_LIBRARY_SYNC"
         ;;
     zim-fetch)
         if [[ ! -d "$ZIM_DIR" ]]; then
@@ -112,7 +88,7 @@ kb ACTION="" *ARGS:
             exit 1
         fi
         "$ZIM_FETCH" "$@"
-        # Re-index library.xml automatically unless this was a listing/search/dry-run
+        # Rebuild the OPDS library automatically unless this was a listing/search/dry-run
         if [[ $# -gt 0 && "$1" != "--presets" && "$1" != "--search" && "$1" != "-h" && "$1" != "--help" && " $* " != *" --dry-run "* ]]; then
             ujust kb zim-sync
         fi
