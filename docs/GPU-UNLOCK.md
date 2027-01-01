@@ -27,7 +27,7 @@ games. As saídas são bit-idênticas; só a velocidade de matmul FP16/BF16/TF32
 | Kargs | `firmware_class.path=/etc/gpu-unlock/fw`, `gpu_unlock.targets=0000:01:00.0` |
 | Initramfs | `InitramfsEtc: /etc/gpu-unlock` |
 | Driver | 620.85.02 (o firmware `610.43.03` é só a origem da extração; não é dependência do driver) |
-| Energia | `Runtime D3: fine-grained`, `runtime_status=active` — a dGPU não desliga, seletores preservados |
+| Energia | `Runtime D3: fine-grained`, `runtime_status=active` — enquanto acordada; `s2idle` com S0ix desliga a dGPU (ver Suspend/resume) |
 
 ## Medição
 
@@ -120,13 +120,74 @@ ujust gpu-unlock remove        # desfaz kargs e overlay
 | `unlock failed (-16)` / `EBUSY` | `nvidia` carregou antes | conferir `05-gpu-unlock.conf` antes do `99-nvidia.conf` |
 | `firmware: MISSING` | `/etc/gpu-unlock` ausente ou overlay não aplicado | `ujust gpu-unlock setup` |
 | `initramfs: NOT tracked` | `rpm-ostree initramfs --enable` reativado, ou deploy migrado para bootc | re-track; ver seção bootc |
-| gain desaparece após idle/suspend | RTD3 desligou a dGPU / S3 sem notifier | conferir `/proc/driver/nvidia/gpus/*/power`; `gpu_unlock.resume=1` |
+| gain desaparece após idle/suspend | RTD3 desligou a dGPU; em `s2idle`, S0ix também desliga | conferir `/proc/driver/nvidia/gpus/*/power`; se a tela externa/HDMI caiu junto, ver Suspend/resume |
+| HDMI/DP externo some após suspender; `nvidia-smi` diz `GPU requires reset` | resume do `gpu_unlock` falhou no booter antes do `nvidia` | reiniciar o host; reaplicar `ujust gpu-unlock setup` para ativar a mitigação; ver Suspend/resume |
+
+## Suspend/resume — limitação conhecida (Dell G15 + driver 620.85.02)
+
+Medido em 2026-12-31 com o pin atual (`990a14e`, driver `620.85.02`, kernel
+`7.3.9-ogc1.1.fc45`):
+
+1. O Bazzite carrega `NVreg_EnableS0ixPowerManagement=1` e
+   `NVreg_DynamicPowerManagement=0x02` em `/usr/lib/modprobe.d/nvidia-power.conf`.
+   No `s2idle`, o S0ix **desliga a dGPU**; os seletores voltam ao valor de
+   fábrica (`SS0=0x45031014`, `SS1=0x4` em vez de `0x88888888`/`0x8`).
+2. No retorno, o notifier `PM_POST_SUSPEND` do `gpu_unlock` tenta reaplicar o
+   unlock antes de o `nvidia` resumir o GSP-RM. Neste driver o booter Falcon
+   falha (`early PLM failed`, `falcon_hs error=-5`,
+   `gpu_unlock: unlock after resume failed (-5)`), o módulo retém os buffers
+   DMA ("firmware did not stop") e a GPU fica em `GPU requires reset`.
+3. O `nvidia-modeset` então reporta `Failed detecting connected display
+   devices`. Na G15 o HDMI (e o DP) pendem da dGPU (`card0-HDMI-A-1`); a tela
+   interna (`eDP-1`) está no iGPU Intel e continua funcionando, então o sintoma
+   externo é "o HDMI sumiu".
+
+**Recuperação:** reiniciar o host (`systemctl reboot`). Depois do boot o HDMI
+volta, `gpu_unlock-status` volta a dizer `VERDICT: OK` e os seletores são
+reaplicados. Antes de reiniciar, `nvidia-smi --query-gpu=temperature.gpu,display_active
+--format=csv` mostra `[GPU requires reset]`/`N/A` — o `gpu-unlock-status` pode
+continuar dizendo `unlocked` porque só verifica a linha do log do boot.
+
+**Mitigação no `ujust gpu-unlock setup`:** o setup agora acrescenta dois kargs
+(removidos pelo `remove`):
+
+- `nvidia.NVreg_EnableS0ixPowerManagement=0` — mantém a dGPU alimentada no
+  `s2idle`; os seletores não são resetados e o resume não reexecuta a transação
+  que falha no booter. Custo: a dGPU não desliga na suspensão (mais consumo na
+  bateria dormindo; `NVreg_DynamicPowerManagement=0x02` do Bazzite continua
+  valendo). O karg vence o `options nvidia ... =1` de
+  `/usr/lib/modprobe.d/nvidia-power.conf` porque o `modprobe`/`kmod` anexa as
+  opções de `/proc/cmdline` depois das de `modprobe.d`.
+- `gpu_unlock.resume=0` — fallback: se a dGPU perder energia mesmo assim, o
+  módulo não tenta re-unlock no `PM_POST_SUSPEND`; o resume do `nvidia` segue
+  normal e HDMI/DP continuam funcionando, mas o ganho BF16 só volta no próximo
+  boot.
+
+O `ujust gpu-unlock status` mostra `suspend: mitigation active (S0ix off,
+resume re-unlock off)` quando os dois kargs estão no boot atual. Ainda é preciso
+**rodar de novo `ujust gpu-unlock setup` + cold boot** em hosts já configurados
+para aplicar os kargs novos, e validar um ciclo real de suspend/resume depois
+disso. Sem a mitigação (ou antes de reaplicar o setup), a política segue: não
+suspender (`s2idle`); isso é uma limitação do resume do `gpu_unlock` neste
+driver, não do cabo/porta HDMI. Upstream relacionado:
+https://github.com/Zagitta/gpu-unlock/issues/426 (este caso),
+https://github.com/Zagitta/gpu-unlock/issues/43,
+https://github.com/Zagitta/gpu-unlock/issues/311,
+https://github.com/Zagitta/gpu-unlock/issues/230 e o PR aberto
+https://github.com/Zagitta/gpu-unlock/pull/404. O 3.0.0-beta menciona
+correções de resume/runtime PM, mas removeu os IDs GA106M (ver "Por que o pin
+está congelado"). O PR #404 (segurar runtime PM) não resolve este caso sozinho:
+ele evita o D3 durante o uso, mas o wedge acontece no resume do `s2idle` antes
+do `nvidia`; portar o resume do 3.0.0-beta exigiria readicionar os IDs GA106M
+em `recipes.c` e não é um bump de pin.
 
 ## Riscos conhecidos
 
 - **Laptop + RTD3**: o upstream avisa que a dGPU desligada perde o unlock. Aqui
   está `fine-grained` e ativa; `resume` cobre S3, **não** hibernação nem runtime
-  D3. O Bazzite define `NVreg_DynamicPowerManagement` fora desta camada.
+  D3. O Bazzite define `NVreg_DynamicPowerManagement` fora desta camada. Em
+  `s2idle`, o `EnableS0ixPowerManagement=1` do Bazzite também desliga a dGPU e
+  dispara a falha de resume descrita acima.
 - **`firmware_class.path` é karg global**: muda a busca de firmware de todos os
   drivers, não só do `gpu_unlock`.
 - **`/boot`**: 81 MB de firmware em `/etc/gpu-unlock`, ~81 MB por deployment no
@@ -164,6 +225,7 @@ uso local, não redistribuição, então isso nunca entra no GHCR.
 
 - Upstream: <https://github.com/Zagitta/gpu-unlock>
 - Medição A/B desta máquina: <https://github.com/Zagitta/gpu-unlock/issues/86>
+- Falha de resume neste host: <https://github.com/Zagitta/gpu-unlock/issues/426>
 - Regressão GA106M: #212, #312, #329; alternativa #394
 - `bootc` e initramfs: <https://bootc.dev/bootc/bootc-initramfs.7.html>
 - `rpm-ostree` initramfs-etc: `man rpm-ostree`

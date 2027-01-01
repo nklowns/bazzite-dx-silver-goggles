@@ -75,6 +75,8 @@ say() { [[ "$mode" == check ]] || printf '%s\n' "$*"; }
 
 karg=$(grep -o 'gpu_unlock\.targets=[^ ]*' "$CMDLINE" 2>/dev/null || true)
 fw_path_karg=$(grep -o 'firmware_class\.path=[^ ]*' "$CMDLINE" 2>/dev/null || true)
+resume_karg=$(grep -o 'gpu_unlock\.resume=[^ ]*' "$CMDLINE" 2>/dev/null || true)
+s0ix_karg=$(grep -o 'nvidia\.NVreg_EnableS0ixPowerManagement=[^ ]*' "$CMDLINE" 2>/dev/null || true)
 module=$(lsmod 2>/dev/null | awk '$1 == "gpu_unlock" { print $1 " (" $2 " bytes)"; exit }' || true)
 kmod="${MODULES_DIR}/${KVER}/extra/gpu_unlock.ko"
 key_out=$(mokutil --test-key "$KEY" 2>&1 || true)
@@ -152,6 +154,13 @@ fi
 
 status+=("karg:        ${karg}")
 status+=("karg:        ${fw_path_karg:-firmware_class.path=NOT set}")
+status+=("karg:        ${resume_karg:-gpu_unlock.resume=NOT set}")
+status+=("karg:        ${s0ix_karg:-nvidia.NVreg_EnableS0ixPowerManagement=NOT set}")
+if [[ "$resume_karg" == "gpu_unlock.resume=0" && "$s0ix_karg" == "nvidia.NVreg_EnableS0ixPowerManagement=0" ]]; then
+	status+=("suspend:     mitigation active (S0ix off, resume re-unlock off)")
+else
+	status+=("suspend:     mitigation NOT active (s2idle may wedge GPU/HDMI; run ujust gpu-unlock setup)")
+fi
 
 if [[ "$mode" == check ]]; then
 	if ((fail)); then
