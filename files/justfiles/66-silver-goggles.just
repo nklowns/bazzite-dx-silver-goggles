@@ -650,7 +650,8 @@ gpu-unlock ACTION="" *ARGS:
         pci="${2:-0000:01:00.0}"
         KVER="$(uname -r)"
         [[ -f "/usr/lib/modules/$KVER/extra/gpu_unlock.ko" ]] || { echo "No gpu_unlock.ko for $KVER." >&2; exit 1; }
-        mokutil --test-key /etc/pki/silver-goggles/kmod.der 2>&1 | grep -q 'is already enrolled' || {
+        key_out=$(mokutil --test-key /etc/pki/silver-goggles/kmod.der 2>&1 || true)
+        grep -q 'is already enrolled' <<<"$key_out" || {
             echo "Key not enrolled: run 'ujust enroll-silver-goggles-key' and reboot first." >&2
             exit 1
         }
